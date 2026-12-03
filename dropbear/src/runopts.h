@@ -29,7 +29,8 @@
 #include "signkey.h"
 #include "buffer.h"
 #include "auth.h"
-#include "tcpfwd.h"
+#include "forward.h"
+#include "dbhelpers.h"
 
 typedef struct runopts {
 
@@ -41,17 +42,12 @@ typedef struct runopts {
 	unsigned int recv_window;
 	long keepalive_secs; /* Time between sending keepalives. 0 is off */
 	long idle_timeout_secs; /* Exit if no traffic is sent/received in this time */
+	long max_duration_secs; /* Exit after this time */
 	int usingsyslog;
 
 #ifndef DISABLE_ZLIB
-	/* TODO: add a commandline flag. Currently this is on by default if compression
-	 * is compiled in, but disabled for a client's non-final multihop stages. (The
-	 * intermediate stages are compressed streams, so are uncompressible. */
-	enum {
-		DROPBEAR_COMPRESS_DELAYED, /* Server only */
-		DROPBEAR_COMPRESS_ON,
-		DROPBEAR_COMPRESS_OFF,
-	} compress_mode;
+	/* whether compression should be advertised */
+	int compression;
 #endif
 
 #if DROPBEAR_USER_ALGO_LIST
@@ -66,6 +62,7 @@ extern runopts opts;
 int readhostkey(const char * filename, sign_key * hostkey,
 	enum signkey_type *type);
 void load_all_hostkeys(void);
+void disable_sig_except(enum signature_type sig_type);
 
 typedef struct svr_runopts {
 
@@ -110,8 +107,8 @@ typedef struct svr_runopts {
 	int multiauthmethod;
 	unsigned int maxauthtries;
 
-#if DROPBEAR_SVR_REMOTETCPFWD
-	int noremotetcp;
+#if DROPBEAR_SVR_REMOTEANYFWD
+	int noremotefwd;
 #endif
 #if DROPBEAR_SVR_LOCALANYFWD
 	int nolocaltcp;
@@ -126,6 +123,8 @@ typedef struct svr_runopts {
 
 	buffer * banner;
 	char * pidfile;
+
+	char * authorized_keys_dir;
 
 	char * forced_command;
 	char* interface;
@@ -197,7 +196,12 @@ typedef struct cli_runopts {
 	unsigned int netcat_port;
 #endif
 #if DROPBEAR_CLI_PROXYCMD
+	/* A proxy command to run via the user's shell */
 	char *proxycmd;
+#endif
+#if DROPBEAR_CLI_MULTIHOP
+	/* Similar to proxycmd, but is arguments for execve(), not shell */
+	char **proxyexec;
 #endif
 	const char *bind_arg;
 	char *bind_address;
@@ -211,6 +215,7 @@ void cli_getopts(int argc, char ** argv);
 #if DROPBEAR_USER_ALGO_LIST
 void parse_ciphers_macs(void);
 #endif
+void print_algos(const char* algo) ATTRIB_NORETURN;
 
 void print_version(void);
 void parse_recv_window(const char* recv_window_arg);
@@ -223,5 +228,6 @@ void loadidentityfile(const char* filename, int warnfail);
 #if DROPBEAR_USE_SSH_CONFIG
 void read_config_file(char* filename, FILE* config_file, cli_runopts* options);
 #endif
+
 
 #endif /* DROPBEAR_RUNOPTS_H_ */

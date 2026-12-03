@@ -30,6 +30,7 @@
 #include "runopts.h"
 #include "dbrandom.h"
 #include "crypto_desc.h"
+#include "libdropbear.h"
 
 static size_t listensockets(int *sock, size_t sockcount, int *maxfd);
 static void sigchld_handler(int dummy);
@@ -38,6 +39,10 @@ static void sigintterm_handler(int fish);
 static void main_inetd(void);
 static void main_noinetd(int argc, char ** argv, const char* multipath);
 static void commonsetup(void);
+
+#ifdef ENABLE_LIBDROPBEAR
+struct dropbear_hooks hooks; /* GLOBAL */
+#endif
 
 #if defined(DBMULTI_dropbear) || !DROPBEAR_MULTI
 #if defined(DBMULTI_dropbear) && DROPBEAR_MULTI
@@ -105,7 +110,12 @@ static void main_inetd() {
 	if (svr_opts.reexec_childpipe < 0) {
 		/* In case our inetd was lax in logging source addresses */
 		get_socket_address(0, NULL, NULL, &host, &port, 0);
-			dropbear_log(LOG_INFO, "Child connection from %s:%s", host, port);
+			if (strchr(host, ':') != NULL) {
+				dropbear_log(LOG_INFO, "Child connection from [%s]:%s", host, port);
+			} else {
+				dropbear_log(LOG_INFO, "Child connection from %s:%s", host, port);
+			}
+
 		m_free(host);
 		m_free(port);
 
@@ -162,7 +172,7 @@ static void main_noinetd(int argc, char ** argv, const char* multipath) {
 	}
 
 	for (i = 0; i < listensockcount; i++) {
-		FD_SET(listensocks[i], &fds);
+		dropbear_fd_set(listensocks[i], &fds);
 	}
 
 #if DROPBEAR_DO_REEXEC
@@ -203,6 +213,13 @@ static void main_noinetd(int argc, char ** argv, const char* multipath) {
 		fprintf(pidfile, "%d\n", getpid());
 		fclose(pidfile);
 	}
+#ifdef ENABLE_LIBDROPBEAR
+
+	if (hooks.on_start != NULL && hooks.on_start() == LIBDROPBEAR_HOOK_FAILURE)
+	{
+		dropbear_exit("Failed to run on_start()");
+	}
+#endif
 
 	/* incoming connection select loop */
 	for(;;) {
@@ -211,13 +228,13 @@ static void main_noinetd(int argc, char ** argv, const char* multipath) {
 
 		/* listening sockets */
 		for (i = 0; i < listensockcount; i++) {
-			FD_SET(listensocks[i], &fds);
+			dropbear_fd_set(listensocks[i], &fds);
 		}
 
 		/* pre-authentication clients */
 		for (i = 0; i < MAX_UNAUTH_CLIENTS; i++) {
 			if (childpipes[i] >= 0) {
-				FD_SET(childpipes[i], &fds);
+				dropbear_fd_set(childpipes[i], &fds);
 				maxsock = MAX(maxsock, childpipes[i]);
 			}
 		}
@@ -326,7 +343,12 @@ static void main_noinetd(int argc, char ** argv, const char* multipath) {
 
 				/* child */
 				getaddrstring(&remoteaddr, NULL, &remote_port, 0);
-				dropbear_log(LOG_INFO, "Child connection from %s:%s", remote_host, remote_port);
+				if (strchr(remote_host, ':') != NULL) {
+					dropbear_log(LOG_INFO, "Child connection from [%s]:%s", remote_host, remote_port);
+				} else {
+					dropbear_log(LOG_INFO, "Child connection from %s:%s", remote_host, remote_port);
+				}
+
 				m_free(remote_host);
 				m_free(remote_port);
 
@@ -400,6 +422,58 @@ out:
 }
 #endif /* NON_INETD_MODE */
 
+#ifdef ENABLE_LIBDROPBEAR
+
+void dropbear_init()
+{
+	_dropbear_exit = svr_dropbear_exit;
+	_dropbear_log = svr_dropbear_log;
+
+	/* get commandline options */
+	char * argv[0];
+	svr_getopts(0, argv);
+}
+
+void dropbear_init_argv(int argc, char ** argv)
+{
+	_dropbear_exit = svr_dropbear_exit;
+	_dropbear_log = svr_dropbear_log;
+
+	/* get commandline options */
+	svr_getopts(argc, argv);
+}
+
+void dropbear_gen_key(enum signkey_type keytype, int bits, const char* filename, int skip_exist)
+{
+	if (signkey_generate(keytype, bits, filename, skip_exist) == DROPBEAR_FAILURE)
+	{
+		dropbear_exit("Failed to generate key.\n");
+	}
+}
+
+void dropbear_run()
+{
+	/* Refuse to run if the user is root unless told explictly that we will run as root*/
+	uid_t uid=getuid(), euid=geteuid();
+	int is_root = uid<=0 || uid!=euid;
+
+	if ( hooks._will_run_as_root )
+	{
+		if ( !is_root )
+		{
+			dropbear_exit("Cannot run Dropbear: expecting to be root\n");
+		}
+	}
+	else if (is_root)
+	{
+		dropbear_exit("Cannot run Dropbear as a library as root.\n");
+	};
+
+	main_noinetd(1, "", NULL);
+	/* notreached */
+}
+
+#endif /* ENABLE_LIBDROPBEAR */
 
 /* catch + reap zombie children */
 static void sigchld_handler(int UNUSED(unused)) {

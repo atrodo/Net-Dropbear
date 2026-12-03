@@ -34,7 +34,7 @@
 #include "queue.h"
 #include "listener.h"
 #include "packet.h"
-#include "tcpfwd.h"
+#include "forward.h"
 #include "chansession.h"
 #include "dbutil.h"
 #include "netio.h"
@@ -66,7 +66,6 @@ void cli_session(int sock_in, int sock_out, struct dropbear_progress_connection 
 void cli_connected(int result, int sock, void* userdata, const char *errstring);
 void cli_dropbear_exit(int exitcode, const char* format, va_list param) ATTRIB_NORETURN;
 void cli_dropbear_log(int priority, const char* format, va_list param);
-void cleantext(char* dirtytext);
 void kill_proxy_command(void);
 
 /* crypto parameters that are stored individually for transmit and receive */
@@ -106,9 +105,6 @@ struct key_context {
 	const struct dropbear_kex *algo_kex;
 	enum signkey_type algo_hostkey; /* server key type */
 	enum signature_type algo_signature; /* server signature type */
-
-	int allow_compress; /* whether compression has started (useful in 
-							zlib@openssh.com delayed compression case) */
 };
 
 struct packetlist;
@@ -189,14 +185,19 @@ struct sshsession {
 	struct key_context *newkeys;
 	buffer *session_id; /* this is the hash from the first kex */
 	/* The below are used temporarily during kex, are freed after use */
+	/* Either dh_K or dh_K_bytes is set, depending on kex type */
 	mp_int * dh_K; /* SSH_MSG_KEXDH_REPLY and sending SSH_MSH_NEWKEYS */
+	/* dh_K_bytes holds a SSH string, including length prefix */
+	buffer * dh_K_bytes; /* SSH_MSG_KEXDH_REPLY and sending SSH_MSH_NEWKEYS */
+
 	buffer *hash; /* the session hash */
 	buffer* kexhashbuf; /* session hash buffer calculated from various packets*/
 	buffer* transkexinit; /* the kexinit packet we send should be kept so we
 							 can add it to the hash when generating keys */
 
 	/* Enables/disables compression */
-	algo_type *compress_algos;
+	algo_type *compress_algos_c2s;
+	algo_type *compress_algos_s2c;
 
 	/* Other side allows SSH_MSG_EXT_INFO. Currently only set for server */
 	int allow_ext_info;
@@ -204,6 +205,7 @@ struct sshsession {
 	/* a list of queued replies that should be sent after a KEX has
 	   concluded (ie, while dataallowed was unset)*/
 	struct packetlist *reply_queue_head, *reply_queue_tail;
+	size_t reply_queue_len;
 
 	void(*remoteclosed)(void); /* A callback to handle closure of the
 									  remote connection */
@@ -271,6 +273,12 @@ struct serversession {
 	/* The instance created by the plugin_new function */
 	struct PluginInstance *plugin_instance;
 #endif
+
+#if DROPBEAR_SVR_DROP_PRIVS
+	/* Set to 1 when utmp_gid is valid */
+	int have_utmp_gid;
+	gid_t utmp_gid;
+#endif
 };
 
 typedef enum {
@@ -291,11 +299,10 @@ typedef enum {
 
 struct clientsession {
 
-	/* XXX - move these to kexstate? */
 	struct kex_dh_param *dh_param;
 	struct kex_ecdh_param *ecdh_param;
 	struct kex_curve25519_param *curve25519_param;
-	const struct dropbear_kex *param_kex_algo; /* KEX algorithm corresponding to current dh_e and dh_x */
+	struct kex_pqhybrid_param *pqhybrid_param;
 
 	cli_kex_state kex_state; /* Used for progressing KEX */
 	cli_state state; /* Used to progress auth/channelsession etc */

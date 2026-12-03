@@ -736,7 +736,7 @@ enable_pam
 enable_openpty
 enable_syslog
 enable_shadow
-enable_plugin
+enable_plugin_deprecated
 enable_fuzz
 enable_bundled_libtom
 enable_lastlog
@@ -1391,7 +1391,8 @@ Optional Features:
   --disable-openpty       Don't use openpty, use alternative method
   --disable-syslog        Don't include syslog support
   --disable-shadow        Don't use shadow passwords (if available)
-  --enable-plugin         Enable support for External Public Key
+  --enable-plugin-deprecated
+                          Enable support for External Public Key
                           Authentication plug-in
   --enable-fuzz           Build fuzzing. Not recommended for deployment.
   --enable-bundled-libtom Force using bundled libtomcrypt/libtommath even if a
@@ -2979,13 +2980,6 @@ ac_compiler_gnu=$ac_cv_c_compiler_gnu
 
 
 
-# Record which revision is being built
-if test -s "`which hg`" && test -d "$srcdir/.hg"; then
-	hgrev=`hg id -i -R "$srcdir"`
-	{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: Source directory Mercurial base revision $hgrev" >&5
-printf "%s\n" "$as_me: Source directory Mercurial base revision $hgrev" >&6;}
-fi
-
 ORIGCFLAGS="$CFLAGS"
 LATE_CFLAGS=""
 # Checks for programs.
@@ -4139,7 +4133,7 @@ if test "$hardenbuild" -eq 1; then
 	{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: Checking for available hardened build flags:" >&5
 printf "%s\n" "$as_me: Checking for available hardened build flags:" >&6;}
 	# relocation flags don't make sense for static builds
-	if test "$STATIC" -ne 1; then
+	if false; then
 		# pie
 		{
 		OLDFLAGS="$CFLAGS"
@@ -5843,22 +5837,34 @@ printf "%s\n" "$as_me: Using shadow passwords if available" >&6;}
 fi
 
 
-# Check whether --enable-plugin was given.
-if test ${enable_plugin+y}
+# Plugin support will be removed soon. Open a github issue if you're using it.
+# Check whether --enable-plugin-deprecated was given.
+if test ${enable_plugin_deprecated+y}
 then :
-  enableval=$enable_plugin;
+  enableval=$enable_plugin_deprecated;
+		if test "x$enableval" = "xyes"; then
 
 printf "%s\n" "#define DROPBEAR_PLUGIN 1" >>confdefs.h
 
-		{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: Enabling support for External Public Key Authentication" >&5
+			{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: Enabling support for External Public Key Authentication" >&5
 printf "%s\n" "$as_me: Enabling support for External Public Key Authentication" >&6;}
-		DROPBEAR_PLUGIN=1
+			DROPBEAR_PLUGIN=1
+		else
+
+printf "%s\n" "#define DROPBEAR_PLUGIN 0" >>confdefs.h
+
+			{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: Disabling support for External Public Key Authentication" >&5
+printf "%s\n" "$as_me: Disabling support for External Public Key Authentication" >&6;}
+			DROPBEAR_PLUGIN=0
+		fi
 
 else $as_nop
 
 
 printf "%s\n" "#define DROPBEAR_PLUGIN 0" >>confdefs.h
 
+		{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: Disabling support for External Public Key Authentication" >&5
+printf "%s\n" "$as_me: Disabling support for External Public Key Authentication" >&6;}
 		DROPBEAR_PLUGIN=0
 
 
@@ -7597,6 +7603,53 @@ then :
 
 fi
 
+ac_fn_c_check_func "$LINENO" "setresgid" "ac_cv_func_setresgid"
+if test "x$ac_cv_func_setresgid" = xyes
+then :
+  printf "%s\n" "#define HAVE_SETRESGID 1" >>confdefs.h
+
+fi
+
+
+# Might be a macro. Might be sys/endian.h on BSDs
+ac_fn_c_check_header_compile "$LINENO" "endian.h" "ac_cv_header_endian_h" "$ac_includes_default"
+if test "x$ac_cv_header_endian_h" = xyes
+then :
+  printf "%s\n" "#define HAVE_ENDIAN_H 1" >>confdefs.h
+
+fi
+
+ac_fn_c_check_header_compile "$LINENO" "sys/endian.h" "ac_cv_header_sys_endian_h" "$ac_includes_default"
+if test "x$ac_cv_header_sys_endian_h" = xyes
+then :
+  printf "%s\n" "#define HAVE_SYS_ENDIAN_H 1" >>confdefs.h
+
+fi
+
+ac_fn_c_check_func "$LINENO" "htole64" "ac_cv_func_htole64"
+if test "x$ac_cv_func_htole64" = xyes
+then :
+  printf "%s\n" "#define HAVE_HTOLE64 1" >>confdefs.h
+
+fi
+
+ac_fn_check_decl "$LINENO" "htole64" "ac_cv_have_decl_htole64" "
+	#ifdef HAVE_ENDIAN_H
+		#include <endian.h>
+	#endif
+	#ifdef HAVE_SYS_ENDIAN_H
+		#include <sys/endian.h>
+	#endif
+
+" "$ac_c_undeclared_builtin_options" "CFLAGS"
+if test "x$ac_cv_have_decl_htole64" = xyes
+then :
+
+
+printf "%s\n" "#define HAVE_DECL_HTOLE64 1" >>confdefs.h
+
+
+fi
 
 # POSIX monotonic time
 ac_fn_c_check_func "$LINENO" "clock_gettime" "ac_cv_func_clock_gettime"
@@ -8687,6 +8740,84 @@ printf "%s\n" "#define HAVE_DEV_PTS_AND_PTC 1" >>confdefs.h
 		{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: Not checking for /dev/ptc & /dev/pts since we're cross-compiling" >&5
 printf "%s\n" "$as_me: Not checking for /dev/ptc & /dev/pts since we're cross-compiling" >&6;}
 	fi
+fi
+
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for static_assert" >&5
+printf %s "checking for static_assert... " >&6; }
+if test ${ac_cv_have_static_assert+y}
+then :
+  printf %s "(cached) " >&6
+else $as_nop
+
+	cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+
+#include <assert.h>
+
+int
+main (void)
+{
+ static_assert(1 == 1, "bad ram?");
+  ;
+  return 0;
+}
+_ACEOF
+if ac_fn_c_try_link "$LINENO"
+then :
+   ac_cv_have_static_assert="yes"
+else $as_nop
+   ac_cv_have_static_assert="no"
+
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam \
+    conftest$ac_exeext conftest.$ac_ext
+
+fi
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $ac_cv_have_static_assert" >&5
+printf "%s\n" "$ac_cv_have_static_assert" >&6; }
+if test "$ac_cv_have_static_assert" = "yes" ; then
+
+printf "%s\n" "#define HAVE_STATIC_ASSERT 1" >>confdefs.h
+
+fi
+
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for _Static_assert" >&5
+printf %s "checking for _Static_assert... " >&6; }
+if test ${ac_cv_have_underscore_static_assert+y}
+then :
+  printf %s "(cached) " >&6
+else $as_nop
+
+	cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+
+#include <assert.h>
+
+int
+main (void)
+{
+ _Static_assert(1 == 1, "cosmic rays?");
+  ;
+  return 0;
+}
+_ACEOF
+if ac_fn_c_try_link "$LINENO"
+then :
+   ac_cv_have_underscore_static_assert="yes"
+else $as_nop
+   ac_cv_have_underscore_static_assert="no"
+
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam \
+    conftest$ac_exeext conftest.$ac_ext
+
+fi
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $ac_cv_have_underscore_static_assert" >&5
+printf "%s\n" "$ac_cv_have_underscore_static_assert" >&6; }
+if test "$ac_cv_have_underscore_static_assert" = "yes" ; then
+
+printf "%s\n" "#define HAVE_UNDERSCORE_STATIC_ASSERT 1" >>confdefs.h
+
 fi
 
 
@@ -9995,15 +10126,17 @@ fi
 if test "x$ac_cv_func_getpass" != xyes; then
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: " >&5
 printf "%s\n" "$as_me: " >&6;}
-{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: getpass() not available, dbclient will only have public-key authentication" >&5
-printf "%s\n" "$as_me: getpass() not available, dbclient will only have public-key authentication" >&6;}
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: WARNING: getpass() not available, dbclient will only have public-key authentication" >&5
+printf "%s\n" "$as_me: WARNING: getpass() not available, dbclient will only have public-key authentication" >&2;}
 fi
 
 if test "t$found_crypt_func" != there; then
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: " >&5
 printf "%s\n" "$as_me: " >&6;}
-{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: crypt() not available, dropbear server will not have password authentication" >&5
-printf "%s\n" "$as_me: crypt() not available, dropbear server will not have password authentication" >&6;}
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: WARNING: crypt() is not available, dropbear server will not have password authentication" >&5
+printf "%s\n" "$as_me: WARNING: crypt() is not available, dropbear server will not have password authentication" >&2;}
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: Some platforms require libcrypt-dev package or similar" >&5
+printf "%s\n" "$as_me: Some platforms require libcrypt-dev package or similar" >&6;}
 fi
 
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: " >&5

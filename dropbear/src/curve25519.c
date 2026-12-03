@@ -26,7 +26,7 @@
 #include "dbrandom.h"
 #include "curve25519.h"
 
-#if DROPBEAR_CURVE25519 || DROPBEAR_ED25519
+#if DROPBEAR_CURVE25519_DEP || DROPBEAR_ED25519
 
 /* Modified TweetNaCl version 20140427, a self-contained public-domain C library.
  * https://tweetnacl.cr.yp.to/ */
@@ -40,10 +40,10 @@ typedef unsigned long long u64;
 typedef long long i64;
 typedef i64 gf[16];
 
-#if DROPBEAR_CURVE25519
+#if DROPBEAR_CURVE25519_DEP
 static const gf
   _121665 = {0xDB41,1};
-#endif /* DROPBEAR_CURVE25519 */
+#endif /* DROPBEAR_CURVE25519_DEP */
 #if DROPBEAR_ED25519
 static const gf
   gf0,
@@ -54,7 +54,9 @@ static const gf
 #if DROPBEAR_SIGNKEY_VERIFY
 static const gf
   D = {0x78a3, 0x1359, 0x4dca, 0x75eb, 0xd8ab, 0x4141, 0x0a4d, 0x0070, 0xe898, 0x7779, 0x4079, 0x8cc7, 0xfe73, 0x2b6f, 0x6cee, 0x5203},
-  I = {0xa0b0, 0x4a0e, 0x1b27, 0xc4ee, 0xe478, 0xad2f, 0x1806, 0x2f43, 0xd7a7, 0x3dfb, 0x0099, 0x2b4d, 0xdf0b, 0x4fc1, 0x2480, 0x2b83};
+  I = {0xa0b0, 0x4a0e, 0x1b27, 0xc4ee, 0xe478, 0xad2f, 0x1806, 0x2f43, 0xd7a7, 0x3dfb, 0x0099, 0x2b4d, 0xdf0b, 0x4fc1, 0x2480, 0x2b83},
+  /* p = 2^255 - 19 */
+  field_prime = {0xffed, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0x7fff};
 #endif /* DROPBEAR_SIGNKEY_VERIFY */
 #endif /* DROPBEAR_ED25519 */
 
@@ -88,7 +90,7 @@ sv car25519(gf o)
     o[i]+=(1LL<<16);
     c=o[i]>>16;
     o[(i+1)*(i<15)]+=c-1+37*(c-1)*(i==15);
-    o[i]-=c<<16;
+    o[i]-=((u64)c)<<16;
   }
 }
 
@@ -207,7 +209,7 @@ sv pow2523(gf o,const gf i)
 }
 #endif /* DROPBEAR_ED25519 && DROPBEAR_SIGNKEY_VERIFY */
 
-#if DROPBEAR_CURVE25519
+#if DROPBEAR_CURVE25519_DEP
 void dropbear_curve25519_scalarmult(u8 *q,const u8 *n,const u8 *p)
 {
   u8 z[32];
@@ -257,7 +259,7 @@ void dropbear_curve25519_scalarmult(u8 *q,const u8 *n,const u8 *p)
   M(x+16,x+16,x+32);
   pack25519(q,x+16);
 }
-#endif /* DROPBEAR_CURVE25519 */
+#endif /* DROPBEAR_CURVE25519_DEP */
 
 #if DROPBEAR_ED25519
 static int crypto_hash(u8 *out,const u8 *m,u64 n)
@@ -363,7 +365,7 @@ sv modL(u8 *r,i64 x[64])
     for (j = i - 32;j < i - 12;++j) {
       x[j] += carry - 16 * x[i] * L[j - (i - 32)];
       carry = (x[j] + 128) >> 8;
-      x[j] -= carry << 8;
+      x[j] -= ((u64)carry) << 8;
     }
     x[j] += carry;
     x[i] = 0;
@@ -426,11 +428,49 @@ void dropbear_ed25519_sign(const u8 *m,u32 mlen,u8 *s,u32 *slen,const u8 *sk, co
 }
 
 #if DROPBEAR_SIGNKEY_VERIFY
+
+/* Return 0 if S < L, -1 otherwise.
+ * Only used during verify so timing side-channel is OK */
+static int s_lt_l(const u8 *s) {
+  int i;
+  for (i = 31; i >= 0; i--) {
+    if (s[i] < L[i]) {
+      return 0;
+    }
+    if (s[i] > L[i]) {
+      return -1;
+    }
+  }
+  return -1;
+}
+
+/* Return 0 if y < p, -1 otherwise.
+ * field prime p = 2^255 - 19
+ * Only used during verify so timing side-channel is OK */
+static int y_lt_p(const gf y) {
+  int i;
+  for (i = 15; i >= 0; i--) {
+    if (y[i] < field_prime[i]) {
+      return 0;
+    }
+    if (y[i] > field_prime[i]) {
+      return -1;
+    }
+  }
+  return -1;
+}
+
 static int unpackneg(gf r[4],const u8 p[32])
 {
   gf t, chk, num, den, den2, den4, den6;
   set25519(r[2],gf1);
   unpack25519(r[1],p);
+
+  /* Check that pubkey y < 2^255 - 19 */
+  if (y_lt_p(r[1])) {
+    return -1;
+  }
+
   S(num,r[1]);
   M(den,num,D);
   Z(num,num,r[2]);
@@ -470,6 +510,10 @@ int dropbear_ed25519_verify(const u8 *m,u32 mlen,const u8 *s,u32 slen,const u8 *
 
   if (slen < 64) return -1;
 
+  if (s_lt_l(s + 32) == -1) {
+    return -1;
+  }
+
   if (unpackneg(q,pk)) return -1;
 
   sha512_init(&hs);
@@ -494,4 +538,4 @@ int dropbear_ed25519_verify(const u8 *m,u32 mlen,const u8 *s,u32 slen,const u8 *
 
 #endif /* DROPBEAR_ED25519 */
 
-#endif /* DROPBEAR_CURVE25519 || DROPBEAR_ED25519 */
+#endif /* DROPBEAR_CURVE25519_DEP || DROPBEAR_ED25519 */

@@ -1,8 +1,8 @@
-# ( cd dropbear/ ; make distclean ; rm config.log config.status ) ; ( cd dropbear-2023.86 ; rm .hg* .tra* .git* ; find * -exec touch -r {} ../dropbear/{} \; )
-# diff -uN dropbear-2024.86/src/ dropbear/src/ | grep -v '^Binary files' > dropbear.patch ; diff -uN dropbear-2024.86/configure dropbear/configure >> dropbear.patch
-diff -uN dropbear-2024.86/src/cli-main.c dropbear/src/cli-main.c
---- dropbear-2024.86/src/cli-main.c	2024-10-22 10:30:00.000000000 -0400
-+++ dropbear/src/cli-main.c	2024-10-22 10:30:00.000000000 -0400
+# ( cd dropbear/ ; make distclean ; rm config.log config.status ) ; ( cd dropbear-2026.94 ; rm .hg* .tra* .git* ; find * -exec touch -r {} ../dropbear/{} \; )
+# diff -uN dropbear-2026.94/src/ dropbear/src/ | grep -v '^Binary files' > dropbear.patch ; diff -uN dropbear-2026.94/configure dropbear/configure >> dropbear.patch
+diff -uN dropbear-2026.94/src/cli-main.c dropbear/src/cli-main.c
+--- dropbear-2026.94/src/cli-main.c	2026-07-23 07:00:00.000000000 -0400
++++ dropbear/src/cli-main.c	2026-07-23 07:00:00.000000000 -0400
 @@ -32,12 +32,17 @@
  #include "crypto_desc.h"
  #include "netio.h"
@@ -21,9 +21,33 @@ diff -uN dropbear-2024.86/src/cli-main.c dropbear/src/cli-main.c
  #if defined(DBMULTI_dbclient) || !DROPBEAR_MULTI
  #if defined(DBMULTI_dbclient) && DROPBEAR_MULTI
  int cli_main(int argc, char ** argv) {
-diff -uN dropbear-2024.86/src/common-channel.c dropbear/src/common-channel.c
---- dropbear-2024.86/src/common-channel.c	2024-10-22 10:30:00.000000000 -0400
-+++ dropbear/src/common-channel.c	2024-10-22 10:30:00.000000000 -0400
+diff -uN dropbear-2026.94/src/cli-main.c.rej dropbear/src/cli-main.c.rej
+--- dropbear-2026.94/src/cli-main.c.rej	1969-12-31 19:00:00.000000000 -0500
++++ dropbear/src/cli-main.c.rej	2026-12-02 22:45:14.169062057 -0500
+@@ -0,0 +1,20 @@
++--- src/cli-main.c	2024-10-22 10:30:00.000000000 -0400
+++++ src/cli-main.c	2024-10-22 10:30:00.000000000 -0400
++@@ -32,12 +32,17 @@
++ #include "crypto_desc.h"
++ #include "netio.h"
++ #include "fuzz.h"
+++#include "libdropbear.h"
++ 
++ #if DROPBEAR_CLI_PROXYCMD
++ static void cli_proxy_cmd(int *sock_in, int *sock_out, pid_t *pid_out);
++ static void kill_proxy_sighandler(int signo);
++ #endif
++ 
+++#ifdef ENABLE_LIBDROPBEAR
+++struct dropbear_hooks hooks; /* GLOBAL */
+++#endif
+++
++ #if defined(DBMULTI_dbclient) || !DROPBEAR_MULTI
++ #if defined(DBMULTI_dbclient) && DROPBEAR_MULTI
++ int cli_main(int argc, char ** argv) {
+diff -uN dropbear-2026.94/src/common-channel.c dropbear/src/common-channel.c
+--- dropbear-2026.94/src/common-channel.c	2026-07-23 07:00:00.000000000 -0400
++++ dropbear/src/common-channel.c	2026-07-23 07:00:00.000000000 -0400
 @@ -35,6 +35,7 @@
  #include "listener.h"
  #include "runopts.h"
@@ -32,7 +56,7 @@ diff -uN dropbear-2024.86/src/common-channel.c dropbear/src/common-channel.c
  
  static void send_msg_channel_open_failure(unsigned int remotechan, int reason,
  		const char *text, const char *lang);
-@@ -942,6 +943,24 @@
+@@ -945,6 +946,24 @@
  		goto failure;
  	}
  
@@ -57,9 +81,1240 @@ diff -uN dropbear-2024.86/src/common-channel.c dropbear/src/common-channel.c
  	if (channel->type->inithandler) {
  		ret = channel->type->inithandler(channel);
  		if (ret == SSH_OPEN_IN_PROGRESS) {
-diff -uN dropbear-2024.86/src/common-session.c dropbear/src/common-session.c
---- dropbear-2024.86/src/common-session.c	2024-10-22 10:30:00.000000000 -0400
-+++ dropbear/src/common-session.c	2024-10-22 10:30:00.000000000 -0400
+diff -uN dropbear-2026.94/src/common-channel.c.orig dropbear/src/common-channel.c.orig
+--- dropbear-2026.94/src/common-channel.c.orig	1969-12-31 19:00:00.000000000 -0500
++++ dropbear/src/common-channel.c.orig	2026-07-23 07:00:00.000000000 -0400
+@@ -0,0 +1,1227 @@
++/*
++ * Dropbear SSH
++ * 
++ * Copyright (c) 2002-2004 Matt Johnston
++ * All rights reserved.
++ * 
++ * Permission is hereby granted, free of charge, to any person obtaining a copy
++ * of this software and associated documentation files (the "Software"), to deal
++ * in the Software without restriction, including without limitation the rights
++ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++ * copies of the Software, and to permit persons to whom the Software is
++ * furnished to do so, subject to the following conditions:
++ * 
++ * The above copyright notice and this permission notice shall be included in
++ * all copies or substantial portions of the Software.
++ * 
++ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++ * SOFTWARE. */
++
++/* Handle the multiplexed channels, such as sessions, x11, agent connections */
++
++#include "includes.h"
++#include "session.h"
++#include "packet.h"
++#include "ssh.h"
++#include "buffer.h"
++#include "circbuffer.h"
++#include "dbutil.h"
++#include "channel.h"
++#include "listener.h"
++#include "runopts.h"
++#include "netio.h"
++
++static void send_msg_channel_open_failure(unsigned int remotechan, int reason,
++		const char *text, const char *lang);
++static void send_msg_channel_open_confirmation(const struct Channel* channel,
++		unsigned int recvwindow, 
++		unsigned int recvmaxpacket);
++static int writechannel(struct Channel* channel, int fd, circbuffer *cbuf,
++	const unsigned char *moredata, unsigned int *morelen);
++static void send_msg_channel_window_adjust(const struct Channel *channel,
++		unsigned int incr);
++static void send_msg_channel_data(struct Channel *channel, int isextended);
++static void send_msg_channel_eof(struct Channel *channel);
++static void send_msg_channel_close(struct Channel *channel);
++static void remove_channel(struct Channel *channel);
++static unsigned int write_pending(const struct Channel * channel);
++static void check_close(struct Channel *channel);
++static void close_chan_fd(struct Channel *channel, int fd, int how);
++
++#define FD_UNINIT (-2)
++#define FD_CLOSED (-1)
++
++#define ERRFD_IS_READ(channel) ((channel)->extrabuf == NULL)
++#define ERRFD_IS_WRITE(channel) (!ERRFD_IS_READ(channel))
++
++/* allow space for:
++ * 1 byte  byte      SSH_MSG_CHANNEL_DATA
++ * 4 bytes uint32    recipient channel
++ * 4 bytes string    data
++ */
++#define RECV_MAX_CHANNEL_DATA_LEN (RECV_MAX_PAYLOAD_LEN-(1+4+4))
++
++/* Initialise all the channels */
++void chaninitialise(const struct ChanType *chantypes[]) {
++
++	/* may as well create space for a single channel */
++	ses.channels = (struct Channel**)m_malloc(sizeof(struct Channel*));
++	ses.chansize = 1;
++	ses.channels[0] = NULL;
++	ses.chancount = 0;
++
++	ses.chantypes = chantypes;
++
++#if DROPBEAR_LISTENERS
++	listeners_initialise();
++#endif
++
++}
++
++/* Clean up channels, freeing allocated memory */
++void chancleanup() {
++
++	unsigned int i;
++
++	TRACE(("enter chancleanup"))
++	for (i = 0; i < ses.chansize; i++) {
++		if (ses.channels[i] != NULL) {
++			TRACE(("channel %d closing", i))
++			remove_channel(ses.channels[i]);
++		}
++	}
++	m_free(ses.channels);
++	TRACE(("leave chancleanup"))
++}
++
++/* Create a new channel entry, send a reply confirm or failure */
++/* If remotechan, transwindow and transmaxpacket are not know (for a new
++ * outgoing connection, with them to be filled on confirmation), they should
++ * all be set to 0 */
++static struct Channel* newchannel(unsigned int remotechan, 
++		const struct ChanType *type, 
++		unsigned int transwindow, unsigned int transmaxpacket) {
++
++	struct Channel * newchan;
++	unsigned int i, j;
++
++	TRACE(("enter newchannel"))
++	
++	/* first see if we can use existing channels */
++	for (i = 0; i < ses.chansize; i++) {
++		if (ses.channels[i] == NULL) {
++			break;
++		}
++	}
++
++	/* otherwise extend the list */
++	if (i == ses.chansize) {
++		if (ses.chansize >= MAX_CHANNELS) {
++			TRACE(("leave newchannel: max chans reached"))
++			return NULL;
++		}
++
++		/* extend the channels */
++		ses.channels = (struct Channel**)m_realloc(ses.channels,
++				(ses.chansize+CHAN_EXTEND_SIZE)*sizeof(struct Channel*));
++
++		ses.chansize += CHAN_EXTEND_SIZE;
++
++		/* set the new channels to null */
++		for (j = i; j < ses.chansize; j++) {
++			ses.channels[j] = NULL;
++		}
++
++	}
++	
++	newchan = (struct Channel*)m_malloc(sizeof(struct Channel));
++	newchan->type = type;
++	newchan->index = i;
++	newchan->sent_close = newchan->recv_close = 0;
++	newchan->sent_eof = newchan->recv_eof = 0;
++
++	newchan->remotechan = remotechan;
++	newchan->transwindow = transwindow;
++	newchan->transmaxpacket = transmaxpacket;
++	
++	newchan->typedata = NULL;
++	newchan->writefd = FD_UNINIT;
++	newchan->readfd = FD_UNINIT;
++	newchan->errfd = FD_CLOSED; /* this isn't always set to start with */
++	newchan->await_open = 0;
++
++	newchan->writebuf = cbuf_new(opts.recv_window);
++	newchan->recvwindow = opts.recv_window;
++
++	newchan->extrabuf = NULL; /* The user code can set it up */
++	newchan->recvdonelen = 0;
++	newchan->recvmaxpacket = RECV_MAX_CHANNEL_DATA_LEN;
++
++	newchan->prio = DROPBEAR_PRIO_NORMAL;
++
++	ses.channels[i] = newchan;
++	ses.chancount++;
++
++	TRACE(("leave newchannel"))
++
++	return newchan;
++}
++
++/* Returns the channel structure corresponding to the channel in the current
++ * data packet (ses.payload must be positioned appropriately).
++ * A valid channel is always returns, it will fail fatally with an unknown
++ * channel */
++static struct Channel* getchannel_msg(const char* kind) {
++
++	unsigned int chan;
++
++	chan = buf_getint(ses.payload);
++	if (chan >= ses.chansize || ses.channels[chan] == NULL) {
++		if (kind) {
++			dropbear_exit("%s for unknown channel %d", kind, chan);
++		} else {
++			dropbear_exit("Unknown channel %d", chan);
++		}
++	}
++	return ses.channels[chan];
++}
++
++struct Channel* getchannel() {
++	return getchannel_msg(NULL);
++}
++
++/* Iterate through the channels, performing IO if available */
++void channelio(const fd_set *readfds, const fd_set *writefds) {
++
++	/* Listeners such as TCP, X11, agent-auth */
++	struct Channel *channel;
++	unsigned int i;
++
++	/* foreach channel */
++	for (i = 0; i < ses.chansize; i++) {
++		/* Close checking only needs to occur for channels that had IO events */
++		int do_check_close = 0;
++
++		channel = ses.channels[i];
++		if (channel == NULL) {
++			/* only process in-use channels */
++			continue;
++		}
++
++		/* read data and send it over the wire */
++		if (channel->readfd >= 0 && FD_ISSET(channel->readfd, readfds)) {
++			TRACE(("send normal readfd"))
++			send_msg_channel_data(channel, 0);
++			do_check_close = 1;
++		}
++
++		/* read stderr data and send it over the wire */
++		if (ERRFD_IS_READ(channel) && channel->errfd >= 0 
++			&& FD_ISSET(channel->errfd, readfds)) {
++				TRACE(("send normal errfd"))
++				send_msg_channel_data(channel, 1);
++			do_check_close = 1;
++		}
++
++		/* write to program/pipe stdin */
++		if (channel->writefd >= 0 && FD_ISSET(channel->writefd, writefds)) {
++			writechannel(channel, channel->writefd, channel->writebuf, NULL, NULL);
++			do_check_close = 1;
++		}
++		
++		/* stderr for client mode */
++		if (ERRFD_IS_WRITE(channel)
++				&& channel->errfd >= 0 && FD_ISSET(channel->errfd, writefds)) {
++			writechannel(channel, channel->errfd, channel->extrabuf, NULL, NULL);
++			do_check_close = 1;
++		}
++
++		if (ses.channel_signal_pending) {
++			/* SIGCHLD can change channel state for server sessions */
++			do_check_close = 1;
++		}
++	
++		/* handle any channel closing etc */
++		if (do_check_close) {
++			check_close(channel);
++		}
++	}
++
++#if DROPBEAR_LISTENERS
++	handle_listeners(readfds);
++#endif
++}
++
++
++/* Returns true if there is data remaining to be written to stdin or
++ * stderr of a channel's endpoint. */
++static unsigned int write_pending(const struct Channel * channel) {
++
++	if (channel->writefd >= 0 && cbuf_getused(channel->writebuf) > 0) {
++		return 1;
++	} else if (channel->errfd >= 0 && channel->extrabuf && 
++			cbuf_getused(channel->extrabuf) > 0) {
++		return 1;
++	}
++	return 0;
++}
++
++
++/* EOF/close handling */
++static void check_close(struct Channel *channel) {
++	int close_allowed = 0;
++
++	TRACE2(("check_close: writefd %d, readfd %d, errfd %d, sent_close %d, recv_close %d",
++				channel->writefd, channel->readfd,
++				channel->errfd, channel->sent_close, channel->recv_close))
++	TRACE2(("writebuf size %d extrabuf size %d",
++				channel->writebuf ? cbuf_getused(channel->writebuf) : 0,
++				channel->extrabuf ? cbuf_getused(channel->extrabuf) : 0))
++
++	/* if a type-specific check_close is defined we will only exit
++	   once that has been triggered. this is only used for a server "session"
++	   channel, to ensure that the shell has exited (and the exit status
++	   retrieved) before we close things up. */
++	if (!channel->type->check_close
++		|| channel->sent_close
++		|| channel->type->check_close(channel)) {
++		close_allowed = 1;
++	}
++
++	/* In flushing mode we close FDs as soon as pipes are empty.
++	This is used to drain out FDs when the process exits, in the case
++	where the FD doesn't have EOF - "sleep 10&echo hello" case */
++	if (channel->flushing) {
++		if (channel->readfd >= 0 && !fd_read_pending(channel->readfd)) {
++			close_chan_fd(channel, channel->readfd, SHUT_RD);
++		}
++		if (ERRFD_IS_READ(channel)
++			&& channel->errfd >= 0 && !fd_read_pending(channel->errfd)) {
++			close_chan_fd(channel, channel->errfd, SHUT_RD);
++		}
++	}
++
++	if (channel->recv_close && !write_pending(channel) && close_allowed) {
++		if (!channel->sent_close) {
++			TRACE(("Sending MSG_CHANNEL_CLOSE in response to same."))
++			send_msg_channel_close(channel);
++		}
++		remove_channel(channel);
++		return;
++	}
++
++	if ((channel->recv_eof && !write_pending(channel))
++		/* have a server "session" and child has exited */
++		|| (channel->writefd != FD_UNINIT
++			&& channel->type->check_close && close_allowed)) {
++		close_chan_fd(channel, channel->writefd, SHUT_WR);
++	}
++
++	/* If we're not going to send any more data, send EOF */
++	if (!channel->sent_eof
++			&& channel->readfd == FD_CLOSED 
++			&& (ERRFD_IS_WRITE(channel) || channel->errfd == FD_CLOSED)) {
++		send_msg_channel_eof(channel);
++	}
++
++	/* And if we can't receive any more data from them either, close up */
++	if (channel->readfd == FD_CLOSED
++			&& channel->writefd == FD_CLOSED
++			&& (ERRFD_IS_WRITE(channel) || channel->errfd == FD_CLOSED)
++			&& !channel->sent_close
++			&& close_allowed
++			&& !write_pending(channel)) {
++		TRACE(("sending close, readfd is closed"))
++		send_msg_channel_close(channel);
++	}
++}
++
++/* Check whether a deferred (EINPROGRESS) connect() was successful, and
++ * if so, set up the channel properly. Otherwise, the channel is cleaned up, so
++ * it is important that the channel reference isn't used after a call to this
++ * function */
++void channel_connect_done(int result, int sock, void* user_data, const char* errstring) {
++	struct Channel *channel = user_data;
++
++	TRACE(("enter channel_connect_done"))
++
++	if (result == DROPBEAR_SUCCESS)
++	{
++		channel->readfd = channel->writefd = sock;
++		channel->bidir_fd = 1;
++		channel->conn_pending = NULL;
++		send_msg_channel_open_confirmation(channel, channel->recvwindow,
++				channel->recvmaxpacket);
++		TRACE(("leave channel_connect_done: success"))
++	}
++	else
++	{
++		send_msg_channel_open_failure(channel->remotechan,
++				SSH_OPEN_CONNECT_FAILED, errstring, "");
++		remove_channel(channel);
++		TRACE(("leave check_in_progress: fail. internal errstring: %s", errstring))
++	}
++}
++
++
++/* Send the close message and set the channel as closed */
++static void send_msg_channel_close(struct Channel *channel) {
++
++	TRACE(("enter send_msg_channel_close %p", (void*)channel))
++	if (channel->type->closehandler) {
++		channel->type->closehandler(channel);
++	}
++	
++	CHECKCLEARTOWRITE();
++
++	buf_putbyte(ses.writepayload, SSH_MSG_CHANNEL_CLOSE);
++	buf_putint(ses.writepayload, channel->remotechan);
++
++	encrypt_packet();
++
++	channel->sent_eof = 1;
++	channel->sent_close = 1;
++	close_chan_fd(channel, channel->readfd, SHUT_RD);
++	close_chan_fd(channel, channel->errfd, SHUT_RDWR);
++	close_chan_fd(channel, channel->writefd, SHUT_WR);
++	TRACE(("leave send_msg_channel_close"))
++}
++
++/* call this when trans/eof channels are closed */
++static void send_msg_channel_eof(struct Channel *channel) {
++
++	TRACE(("enter send_msg_channel_eof"))
++	CHECKCLEARTOWRITE();
++
++	buf_putbyte(ses.writepayload, SSH_MSG_CHANNEL_EOF);
++	buf_putint(ses.writepayload, channel->remotechan);
++
++	encrypt_packet();
++
++	channel->sent_eof = 1;
++
++	TRACE(("leave send_msg_channel_eof"))
++}
++
++#ifndef HAVE_WRITEV
++static int writechannel_fallback(struct Channel* channel, int fd, circbuffer *cbuf,
++	const unsigned char *UNUSED(moredata), unsigned int *morelen) {
++
++	unsigned char *circ_p1, *circ_p2;
++	unsigned int circ_len1, circ_len2;
++	ssize_t written;
++
++	if (morelen) {
++		/* fallback doesn't consume moredata */
++		*morelen = 0;
++	}
++
++	/* Write the first portion of the circular buffer */
++	cbuf_readptrs(cbuf, &circ_p1, &circ_len1, &circ_p2, &circ_len2);
++	written = write(fd, circ_p1, circ_len1);
++	if (written < 0) {
++		if (errno != EINTR && errno != EAGAIN) {
++			TRACE(("channel IO write error fd %d %s", fd, strerror(errno)))
++			close_chan_fd(channel, fd, SHUT_WR);
++			return DROPBEAR_FAILURE;
++		}
++	} else {
++		cbuf_incrread(cbuf, written);
++		channel->recvdonelen += written;
++	}
++	return DROPBEAR_SUCCESS;
++}
++#endif /* !HAVE_WRITEV */
++
++#ifdef HAVE_WRITEV
++static int writechannel_writev(struct Channel* channel, int fd, circbuffer *cbuf,
++	const unsigned char *moredata, unsigned int *morelen) {
++
++	struct iovec iov[3];
++	unsigned char *circ_p1, *circ_p2;
++	unsigned int circ_len1, circ_len2;
++	int io_count = 0;
++
++	ssize_t written;
++
++	cbuf_readptrs(cbuf, &circ_p1, &circ_len1, &circ_p2, &circ_len2);
++
++	if (circ_len1 > 0) {
++		TRACE(("circ1 %d", circ_len1))
++		iov[io_count].iov_base = circ_p1;
++		iov[io_count].iov_len = circ_len1;
++		io_count++;
++	}
++
++	if (circ_len2 > 0) {
++		TRACE(("circ2 %d", circ_len2))
++		iov[io_count].iov_base = circ_p2;
++		iov[io_count].iov_len = circ_len2;
++		io_count++;
++	}
++
++	if (morelen) {
++		assert(moredata);
++		TRACE(("more %d", *morelen))
++		iov[io_count].iov_base = (void*)moredata;
++		iov[io_count].iov_len  = *morelen;
++		io_count++;
++	}
++
++	if (io_count == 0) {
++		/* writechannel may sometimes be called twice in a main loop iteration.
++		From common_recv_msg_channel_data() then channelio().
++		The second call may not have any data to write, so we just return. */
++		TRACE(("leave writechannel, no data"))
++		return DROPBEAR_SUCCESS;
++	}
++
++	if (morelen) {
++		/* Default return value, none consumed */
++		*morelen = 0;
++	}
++
++	written = writev(fd, iov, io_count);
++
++	if (written < 0) {
++		if (errno != EINTR && errno != EAGAIN) {
++			TRACE(("channel IO write error fd %d %s", fd, strerror(errno)))
++			close_chan_fd(channel, fd, SHUT_WR);
++			return DROPBEAR_FAILURE;
++		}
++	} else {
++		int cbuf_written = MIN(circ_len1+circ_len2, (unsigned int)written);
++		cbuf_incrread(cbuf, cbuf_written);
++		if (morelen) {
++			*morelen = written - cbuf_written;
++		}
++		channel->recvdonelen += written;
++	}
++	return DROPBEAR_SUCCESS;
++}
++#endif /* HAVE_WRITEV */
++
++/* Called to write data out to the local side of the channel. 
++   Writes the circular buffer contents and also the "moredata" buffer
++   if not null. Will ignore EAGAIN.
++   Returns DROPBEAR_FAILURE if writing to fd had an error and the channel is being closed, DROPBEAR_SUCCESS otherwise */
++static int writechannel(struct Channel* channel, int fd, circbuffer *cbuf,
++	const unsigned char *moredata, unsigned int *morelen) {
++	int ret = DROPBEAR_SUCCESS;
++	TRACE(("enter writechannel fd %d", fd))
++#ifdef HAVE_WRITEV
++	ret = writechannel_writev(channel, fd, cbuf, moredata, morelen);
++#else
++	ret = writechannel_fallback(channel, fd, cbuf, moredata, morelen);
++#endif
++
++	/* Window adjust handling */
++	if (channel->recvdonelen >= RECV_WINDOWEXTEND) {
++		send_msg_channel_window_adjust(channel, channel->recvdonelen);
++		channel->recvwindow += channel->recvdonelen;
++		channel->recvdonelen = 0;
++	}
++
++	dropbear_assert(channel->recvwindow <= opts.recv_window);
++	dropbear_assert(channel->recvwindow <= cbuf_getavail(channel->writebuf));
++	dropbear_assert(channel->extrabuf == NULL ||
++			channel->recvwindow <= cbuf_getavail(channel->extrabuf));
++	
++	TRACE(("leave writechannel"))
++	return ret;
++}
++
++
++/* Set the file descriptors for the main select in session.c
++ * This avoid channels which don't have any window available, are closed, etc*/
++void setchannelfds(fd_set *readfds, fd_set *writefds, int allow_reads) {
++	
++	unsigned int i;
++	struct Channel * channel;
++	
++	for (i = 0; i < ses.chansize; i++) {
++
++		channel = ses.channels[i];
++		if (channel == NULL) {
++			continue;
++		}
++
++		/* Stuff to put over the wire. 
++		Avoid queueing data to send if we're in the middle of a 
++		key re-exchange (!dataallowed), but still read from the 
++		FD if there's the possibility of "~."" to kill an 
++		interactive session (the read_mangler) */
++		if (channel->transwindow > 0
++		   && ((ses.dataallowed && allow_reads) || channel->read_mangler)) {
++
++			if (channel->readfd >= 0) {
++				dropbear_fd_set(channel->readfd, readfds);
++			}
++			
++			if (ERRFD_IS_READ(channel) && channel->errfd >= 0) {
++					dropbear_fd_set(channel->errfd, readfds);
++			}
++		}
++
++		/* Stuff from the wire */
++		if (channel->writefd >= 0 && cbuf_getused(channel->writebuf) > 0) {
++				dropbear_fd_set(channel->writefd, writefds);
++		}
++
++		if (ERRFD_IS_WRITE(channel) && channel->errfd >= 0 
++				&& cbuf_getused(channel->extrabuf) > 0) {
++				dropbear_fd_set(channel->errfd, writefds);
++		}
++
++	} /* foreach channel */
++
++#if DROPBEAR_LISTENERS
++	set_listener_fds(readfds);
++#endif
++
++}
++
++/* handle the channel EOF event, by closing the channel filedescriptor. The
++ * channel isn't closed yet, it is left until the incoming (from the program
++ * etc) FD is also EOF */
++void recv_msg_channel_eof() {
++
++	struct Channel * channel;
++
++	TRACE(("enter recv_msg_channel_eof"))
++
++	channel = getchannel_msg("EOF");
++
++	channel->recv_eof = 1;
++
++	check_close(channel);
++	TRACE(("leave recv_msg_channel_eof"))
++}
++
++
++/* Handle channel closure(), respond in kind and close the channels */
++void recv_msg_channel_close() {
++
++	struct Channel * channel;
++
++	TRACE(("enter recv_msg_channel_close"))
++
++	channel = getchannel_msg("Close");
++
++	channel->recv_eof = 1;
++	channel->recv_close = 1;
++
++	check_close(channel);
++	TRACE(("leave recv_msg_channel_close"))
++}
++
++/* Remove a channel entry, this is only executed after both sides have sent
++ * channel close */
++static void remove_channel(struct Channel * channel) {
++
++	TRACE(("enter remove_channel"))
++	TRACE(("channel index is %d", channel->index))
++
++	cbuf_free(channel->writebuf);
++	channel->writebuf = NULL;
++
++	if (channel->extrabuf) {
++		cbuf_free(channel->extrabuf);
++		channel->extrabuf = NULL;
++	}
++
++
++	if (IS_DROPBEAR_SERVER || (channel->writefd != STDOUT_FILENO)) {
++		/* close the FDs in case they haven't been done
++		 * yet (they might have been shutdown etc) */
++		TRACE(("CLOSE writefd %d", channel->writefd))
++		m_close(channel->writefd);
++		TRACE(("CLOSE readfd %d", channel->readfd))
++		m_close(channel->readfd);
++		TRACE(("CLOSE errfd %d", channel->errfd))
++		m_close(channel->errfd);
++	}
++
++	if (channel->type->cleanup) {
++		channel->type->cleanup(channel);
++	}
++
++	if (channel->conn_pending) {
++		cancel_connect(channel->conn_pending);
++	}
++
++	ses.channels[channel->index] = NULL;
++	m_free(channel);
++	ses.chancount--;
++
++	update_channel_prio();
++
++	TRACE(("leave remove_channel"))
++}
++
++/* Handle channel specific requests, passing off to corresponding handlers
++ * such as chansession or x11fwd */
++void recv_msg_channel_request() {
++
++	struct Channel *channel;
++
++	channel = getchannel();
++
++	TRACE(("enter recv_msg_channel_request %p", (void*)channel))
++
++	if (channel->type->reqhandler) {
++		channel->type->reqhandler(channel);
++	} else {
++		int wantreply;
++		buf_eatstring(ses.payload);
++		wantreply = buf_getbool(ses.payload);
++		if (wantreply) {
++			send_msg_channel_failure(channel);
++		}
++	}
++
++	TRACE(("leave recv_msg_channel_request"))
++
++}
++
++/* Reads data from the server's program/shell/etc, and puts it in a
++ * channel_data packet to send.
++ * chan is the remote channel, isextended is 0 if it is normal data, 1
++ * if it is extended data. if it is extended, then the type is in
++ * exttype */
++static void send_msg_channel_data(struct Channel *channel, int isextended) {
++
++	int len;
++	size_t maxlen, size_pos;
++	int fd;
++
++	CHECKCLEARTOWRITE();
++
++	TRACE(("enter send_msg_channel_data"))
++	dropbear_assert(!channel->sent_close);
++
++	if (isextended) {
++		fd = channel->errfd;
++	} else {
++		fd = channel->readfd;
++	}
++	TRACE(("enter send_msg_channel_data isextended %d fd %d", isextended, fd))
++	dropbear_assert(fd >= 0);
++
++	maxlen = MIN(channel->transwindow, channel->transmaxpacket);
++	/* -(1+4+4) is SSH_MSG_CHANNEL_DATA, channel number, string length, and 
++	 * exttype if is extended */
++	maxlen = MIN(maxlen, 
++			ses.writepayload->size - 1 - 4 - 4 - (isextended ? 4 : 0));
++	TRACE(("maxlen %zd", maxlen))
++	if (maxlen == 0) {
++		TRACE(("leave send_msg_channel_data: no window"))
++		return;
++	}
++
++	buf_putbyte(ses.writepayload, 
++			isextended ? SSH_MSG_CHANNEL_EXTENDED_DATA : SSH_MSG_CHANNEL_DATA);
++	buf_putint(ses.writepayload, channel->remotechan);
++	if (isextended) {
++		buf_putint(ses.writepayload, SSH_EXTENDED_DATA_STDERR);
++	}
++	/* a dummy size first ...*/
++	size_pos = ses.writepayload->pos;
++	buf_putint(ses.writepayload, 0);
++
++	/* read the data */
++	len = read(fd, buf_getwriteptr(ses.writepayload, maxlen), maxlen);
++
++	if (len <= 0) {
++		if (len == 0 || errno != EINTR) {
++			/* This will also get hit in the case of EAGAIN. The only
++			time we expect to receive EAGAIN is when we're flushing a FD,
++			in which case it can be treated the same as EOF */
++			close_chan_fd(channel, fd, SHUT_RD);
++		}
++		buf_setpos(ses.writepayload, 0);
++		buf_setlen(ses.writepayload, 0);
++		TRACE(("leave send_msg_channel_data: len %d read err %d or EOF for fd %d", 
++					len, errno, fd))
++		return;
++	}
++
++	if (channel->read_mangler) {
++		channel->read_mangler(channel, buf_getwriteptr(ses.writepayload, len), &len);
++		if (len == 0) {
++			buf_setpos(ses.writepayload, 0);
++			buf_setlen(ses.writepayload, 0);
++			return;
++		}
++	}
++
++	TRACE(("send_msg_channel_data: len %d fd %d", len, fd))
++	buf_incrwritepos(ses.writepayload, len);
++	/* ... real size here */
++	buf_setpos(ses.writepayload, size_pos);
++	buf_putint(ses.writepayload, len);
++
++	channel->transwindow -= len;
++
++	encrypt_packet();
++	TRACE(("leave send_msg_channel_data"))
++}
++
++/* We receive channel data */
++void recv_msg_channel_data() {
++
++	struct Channel *channel;
++
++	channel = getchannel();
++
++	common_recv_msg_channel_data(channel, channel->writefd, channel->writebuf);
++}
++
++/* Shared for data and stderr data - when we receive data, put it in a buffer
++ * for writing to the local file descriptor */
++void common_recv_msg_channel_data(struct Channel *channel, int fd, 
++		circbuffer * cbuf) {
++
++	unsigned int datalen;
++	unsigned int maxdata;
++	unsigned int buflen;
++	unsigned int len;
++	unsigned int consumed;
++	int res;
++
++	TRACE(("enter recv_msg_channel_data"))
++
++	if (channel->recv_eof) {
++		dropbear_exit("Received data after eof");
++	}
++
++	if (fd < 0 || !cbuf) {
++		/* If we have encountered failed write, the far side might still
++		 * be sending data without having yet received our close notification.
++		 * We just drop the data. */
++		return;
++	}
++
++	datalen = buf_getint(ses.payload);
++	TRACE(("length %d", datalen))
++
++	maxdata = cbuf_getavail(cbuf);
++
++	/* Whilst the spec says we "MAY ignore data past the end" this could
++	 * lead to corrupted file transfers etc (chunks missed etc). It's better to
++	 * just die horribly */
++	if (datalen > maxdata) {
++		dropbear_exit("Oversized packet");
++	}
++
++	dropbear_assert(channel->recvwindow >= datalen);
++	channel->recvwindow -= datalen;
++	dropbear_assert(channel->recvwindow <= opts.recv_window);
++
++	/* Attempt to write the data immediately without having to put it in the circular buffer */
++	consumed = datalen;
++	res = writechannel(channel, fd, cbuf, buf_getptr(ses.payload, datalen), &consumed);
++
++	datalen -= consumed;
++	buf_incrpos(ses.payload, consumed);
++
++
++	/* We may have to run throught twice, if the buffer wraps around. Can't
++	 * just "leave it for next time" like with writechannel, since this
++	 * is payload data.
++	 * If the writechannel() failed then remaining data is discarded */
++	if (res == DROPBEAR_SUCCESS) {
++		len = datalen;
++		while (len > 0) {
++			buflen = cbuf_writelen(cbuf);
++			buflen = MIN(buflen, len);
++
++			memcpy(cbuf_writeptr(cbuf, buflen), 
++					buf_getptr(ses.payload, buflen), buflen);
++			cbuf_incrwrite(cbuf, buflen);
++			buf_incrpos(ses.payload, buflen);
++			len -= buflen;
++		}
++	}
++
++	TRACE(("leave recv_msg_channel_data"))
++}
++
++/* Increment the outgoing data window for a channel - the remote end limits
++ * the amount of data which may be transmitted, this window is decremented
++ * as data is sent, and incremented upon receiving window-adjust messages */
++void recv_msg_channel_window_adjust() {
++
++	struct Channel * channel;
++	unsigned int incr, newwin;
++	
++	channel = getchannel();
++	
++	incr = buf_getint(ses.payload);
++	TRACE(("received window increment %u", incr))
++	
++	newwin = channel->transwindow + incr;
++	if (newwin < channel->transwindow) {
++		/* Integer overflow, clamp it at maximum.
++		 * Behaviour may be unexpected, senders MUST NOT overflow per rfc4254. */
++		TRACE(("overflow window, prev %u", channel->transwindow));
++		newwin = 0xffffffff;
++	}
++	channel->transwindow = newwin;
++}
++
++/* Increment the incoming data window for a channel, and let the remote
++ * end know */
++static void send_msg_channel_window_adjust(const struct Channel* channel,
++		unsigned int incr) {
++
++	TRACE(("sending window adjust %d", incr))
++	CHECKCLEARTOWRITE();
++
++	buf_putbyte(ses.writepayload, SSH_MSG_CHANNEL_WINDOW_ADJUST);
++	buf_putint(ses.writepayload, channel->remotechan);
++	buf_putint(ses.writepayload, incr);
++
++	encrypt_packet();
++}
++	
++/* Handle a new channel request, performing any channel-type-specific setup */
++void recv_msg_channel_open() {
++
++	char *type;
++	unsigned int typelen;
++	unsigned int remotechan, transwindow, transmaxpacket;
++	struct Channel *channel;
++	const struct ChanType **cp;
++	const struct ChanType *chantype;
++	unsigned int errtype = SSH_OPEN_UNKNOWN_CHANNEL_TYPE;
++	int ret;
++
++
++	TRACE(("enter recv_msg_channel_open"))
++
++	/* get the packet contents */
++	type = buf_getstring(ses.payload, &typelen);
++
++	remotechan = buf_getint(ses.payload);
++	transwindow = buf_getint(ses.payload);
++	transmaxpacket = buf_getint(ses.payload);
++	transmaxpacket = MIN(transmaxpacket, TRANS_MAX_PAYLOAD_LEN);
++
++	/* figure what type of packet it is */
++	if (typelen > MAX_NAME_LEN) {
++		goto failure;
++	}
++
++	/* Get the channel type. Client and server style invokation will set up a
++	 * different list for ses.chantypes at startup. We just iterate through
++	 * this list and find the matching name */
++	for (cp = &ses.chantypes[0], chantype = (*cp); 
++			chantype != NULL;
++			cp++, chantype = (*cp)) {
++		if (strcmp(type, chantype->name) == 0) {
++			break;
++		}
++	}
++
++	if (chantype == NULL) {
++		TRACE(("No matching type for '%s'", type))
++		goto failure;
++	}
++
++	TRACE(("matched type '%s'", type))
++
++	/* create the channel */
++	channel = newchannel(remotechan, chantype, transwindow, transmaxpacket);
++
++	if (channel == NULL) {
++		TRACE(("newchannel returned NULL"))
++		errtype = SSH_OPEN_RESOURCE_SHORTAGE;
++		goto failure;
++	}
++
++	if (channel->type->inithandler) {
++		ret = channel->type->inithandler(channel);
++		if (ret == SSH_OPEN_IN_PROGRESS) {
++			/* We'll send the confirmation later */
++			goto cleanup;
++		}
++		if (ret > 0) {
++			errtype = ret;
++			remove_channel(channel);
++			TRACE(("inithandler returned failure %d", ret))
++			goto failure;
++		}
++	}
++
++	update_channel_prio();
++
++	/* success */
++	send_msg_channel_open_confirmation(channel, channel->recvwindow,
++			channel->recvmaxpacket);
++	goto cleanup;
++
++failure:
++	TRACE(("recv_msg_channel_open failure"))
++	send_msg_channel_open_failure(remotechan, errtype, "", "");
++
++cleanup:
++	m_free(type);
++
++	TRACE(("leave recv_msg_channel_open"))
++}
++
++/* Send a failure message */
++void send_msg_channel_failure(const struct Channel *channel) {
++
++	TRACE(("enter send_msg_channel_failure"))
++
++	if (channel->sent_close) {
++		TRACE(("Skipping sending msg_channel_failure for closed channel"))
++		return;
++	}
++	CHECKCLEARTOWRITE();
++
++	buf_putbyte(ses.writepayload, SSH_MSG_CHANNEL_FAILURE);
++	buf_putint(ses.writepayload, channel->remotechan);
++
++	encrypt_packet();
++	TRACE(("leave send_msg_channel_failure"))
++}
++
++/* Send a success message */
++void send_msg_channel_success(const struct Channel *channel) {
++
++	TRACE(("enter send_msg_channel_success"))
++	if (channel->sent_close) {
++		TRACE(("Skipping sending msg_channel_success for closed channel"))
++		return;
++	}
++	CHECKCLEARTOWRITE();
++
++	buf_putbyte(ses.writepayload, SSH_MSG_CHANNEL_SUCCESS);
++	buf_putint(ses.writepayload, channel->remotechan);
++
++	encrypt_packet();
++	TRACE(("leave send_msg_channel_success"))
++}
++
++/* Send a channel open failure message, with a corresponding reason
++ * code (usually resource shortage or unknown chan type) */
++static void send_msg_channel_open_failure(unsigned int remotechan, 
++		int reason, const char *text, const char *lang) {
++
++	TRACE(("enter send_msg_channel_open_failure"))
++	CHECKCLEARTOWRITE();
++	
++	buf_putbyte(ses.writepayload, SSH_MSG_CHANNEL_OPEN_FAILURE);
++	buf_putint(ses.writepayload, remotechan);
++	buf_putint(ses.writepayload, reason);
++	buf_putstring(ses.writepayload, text, strlen(text));
++	buf_putstring(ses.writepayload, lang, strlen(lang));
++
++	encrypt_packet();
++	TRACE(("leave send_msg_channel_open_failure"))
++}
++
++/* Confirm a channel open, and let the remote end know what number we've
++ * allocated and the receive parameters */
++static void send_msg_channel_open_confirmation(const struct Channel* channel,
++		unsigned int recvwindow, 
++		unsigned int recvmaxpacket) {
++
++	TRACE(("enter send_msg_channel_open_confirmation"))
++	CHECKCLEARTOWRITE();
++
++	buf_putbyte(ses.writepayload, SSH_MSG_CHANNEL_OPEN_CONFIRMATION);
++	buf_putint(ses.writepayload, channel->remotechan);
++	buf_putint(ses.writepayload, channel->index);
++	buf_putint(ses.writepayload, recvwindow);
++	buf_putint(ses.writepayload, recvmaxpacket);
++
++	encrypt_packet();
++	TRACE(("leave send_msg_channel_open_confirmation"))
++}
++
++/* close a fd, how is SHUT_RD or SHUT_WR */
++static void close_chan_fd(struct Channel *channel, int fd, int how) {
++
++	int closein = 0, closeout = 0;
++
++	if (channel->bidir_fd) {
++		TRACE(("SHUTDOWN(%d, %d)", fd, how))
++		shutdown(fd, how);
++		if (how == 0) {
++			closeout = 1;
++		} else {
++			closein = 1;
++		}
++	} else {
++		TRACE(("CLOSE some fd %d", fd))
++		m_close(fd);
++		closein = closeout = 1;
++	}
++
++	if (closeout && (fd == channel->readfd)) {
++		channel->readfd = FD_CLOSED;
++	}
++	if (closeout && ERRFD_IS_READ(channel) && (fd == channel->errfd)) {
++		channel->errfd = FD_CLOSED;
++	}
++
++	if (closein && fd == channel->writefd) {
++		channel->writefd = FD_CLOSED;
++	}
++	if (closein && ERRFD_IS_WRITE(channel) && (fd == channel->errfd)) {
++		channel->errfd = FD_CLOSED;
++	}
++
++	/* if we called shutdown on it and all references are gone, then we 
++	 * need to close() it to stop it lingering */
++	if (channel->bidir_fd && channel->readfd == FD_CLOSED 
++		&& channel->writefd == FD_CLOSED && channel->errfd == FD_CLOSED) {
++		TRACE(("CLOSE (finally) of %d", fd))
++		m_close(fd);
++	}
++}
++
++
++#if (DROPBEAR_LISTENERS) || (DROPBEAR_CLIENT)
++/* Create a new channel, and start the open request. This is intended
++ * for X11, agent, tcp forwarding, and should be filled with channel-specific
++ * options, with the calling function calling encrypt_packet() after
++ * completion. It is mandatory for the caller to encrypt_packet() if
++ * a channel is returned. NULL is returned on failure. */
++int send_msg_channel_open_init(int fd, const struct ChanType *type) {
++
++	struct Channel* chan;
++
++	TRACE(("enter send_msg_channel_open_init()"))
++	chan = newchannel(0, type, 0, 0);
++	if (!chan) {
++		TRACE(("leave send_msg_channel_open_init() - FAILED in newchannel()"))
++		return DROPBEAR_FAILURE;
++	}
++
++	/* Outbound opened channels don't make use of in-progress connections,
++	 * we can set it up straight away */
++
++	/* set fd non-blocking */
++	setnonblocking(fd);
++
++	chan->writefd = chan->readfd = fd;
++	ses.maxfd = MAX(ses.maxfd, fd);
++	chan->bidir_fd = 1;
++
++	chan->await_open = 1;
++
++	/* now open the channel connection */
++	CHECKCLEARTOWRITE();
++
++	buf_putbyte(ses.writepayload, SSH_MSG_CHANNEL_OPEN);
++	buf_putstring(ses.writepayload, type->name, strlen(type->name));
++	buf_putint(ses.writepayload, chan->index);
++	buf_putint(ses.writepayload, opts.recv_window);
++	buf_putint(ses.writepayload, RECV_MAX_CHANNEL_DATA_LEN);
++
++	TRACE(("leave send_msg_channel_open_init()"))
++	return DROPBEAR_SUCCESS;
++}
++
++/* Confirmation that our channel open request was 
++ * successful*/
++void recv_msg_channel_open_confirmation() {
++
++	struct Channel * channel;
++	int ret;
++
++	TRACE(("enter recv_msg_channel_open_confirmation"))
++
++	channel = getchannel();
++
++	if (!channel->await_open) {
++		dropbear_exit("Unexpected channel reply");
++	}
++	channel->await_open = 0;
++
++	channel->remotechan =  buf_getint(ses.payload);
++	channel->transwindow = buf_getint(ses.payload);
++	channel->transmaxpacket = buf_getint(ses.payload);
++	
++	TRACE(("new chan remote %d local %d", 
++				channel->remotechan, channel->index))
++
++	/* Run the inithandler callback */
++	if (channel->type->inithandler) {
++		ret = channel->type->inithandler(channel);
++		if (ret > 0) {
++			remove_channel(channel);
++			TRACE(("inithandler returned failure %d", ret))
++			return;
++		}
++	}
++
++	update_channel_prio();
++
++	TRACE(("leave recv_msg_channel_open_confirmation"))
++}
++
++/* Notification that our channel open request failed */
++void recv_msg_channel_open_failure() {
++
++	struct Channel * channel;
++
++	channel = getchannel();
++
++	if (!channel->await_open) {
++		dropbear_exit("Unexpected channel reply");
++	}
++	channel->await_open = 0;
++
++	remove_channel(channel);
++}
++#endif /* DROPBEAR_LISTENERS */
++
++void send_msg_request_success() {
++	CHECKCLEARTOWRITE();
++	buf_putbyte(ses.writepayload, SSH_MSG_REQUEST_SUCCESS);
++	encrypt_packet();
++}
++
++void send_msg_request_failure() {
++	CHECKCLEARTOWRITE();
++	buf_putbyte(ses.writepayload, SSH_MSG_REQUEST_FAILURE);
++	encrypt_packet();
++}
++
++struct Channel* get_any_ready_channel() {
++	size_t i;
++	if (ses.chancount == 0) {
++		return NULL;
++	}
++	for (i = 0; i < ses.chansize; i++) {
++		struct Channel *chan = ses.channels[i];
++		if (chan
++				&& !(chan->sent_eof || chan->recv_eof)
++				&& !(chan->await_open)) {
++			return chan;
++		}
++	}
++	return NULL;
++}
++
++void start_send_channel_request(const struct Channel *channel,
++		const char *type) {
++
++	CHECKCLEARTOWRITE();
++	buf_putbyte(ses.writepayload, SSH_MSG_CHANNEL_REQUEST);
++	buf_putint(ses.writepayload, channel->remotechan);
++
++	buf_putstring(ses.writepayload, type, strlen(type));
++
++}
+diff -uN dropbear-2026.94/src/common-session.c dropbear/src/common-session.c
+--- dropbear-2026.94/src/common-session.c	2026-07-23 07:00:00.000000000 -0400
++++ dropbear/src/common-session.c	2026-07-23 07:00:00.000000000 -0400
 @@ -35,6 +35,7 @@
  #include "channel.h"
  #include "runopts.h"
@@ -68,7 +1323,7 @@ diff -uN dropbear-2024.86/src/common-session.c dropbear/src/common-session.c
  
  static void checktimeouts(void);
  static long select_timeout(void);
-@@ -641,6 +642,78 @@
+@@ -664,6 +665,78 @@
  	if (ses.authstate.pw_passwd)
  		m_free(ses.authstate.pw_passwd);
  
@@ -147,9 +1402,750 @@ diff -uN dropbear-2024.86/src/common-session.c dropbear/src/common-session.c
  	pw = getpwnam(username);
  	if (!pw) {
  		return;
-diff -uN dropbear-2024.86/src/dropbear.h dropbear/src/dropbear.h
---- dropbear-2024.86/src/dropbear.h	1969-12-31 19:00:00.000000000 -0500
-+++ dropbear/src/dropbear.h	2025-01-20 00:25:40.547109447 -0500
+diff -uN dropbear-2026.94/src/common-session.c.orig dropbear/src/common-session.c.orig
+--- dropbear-2026.94/src/common-session.c.orig	1969-12-31 19:00:00.000000000 -0500
++++ dropbear/src/common-session.c.orig	2026-07-23 07:00:00.000000000 -0400
+@@ -0,0 +1,737 @@
++/*
++ * Dropbear - a SSH2 server
++ * 
++ * Copyright (c) Matt Johnston
++ * All rights reserved.
++ * 
++ * Permission is hereby granted, free of charge, to any person obtaining a copy
++ * of this software and associated documentation files (the "Software"), to deal
++ * in the Software without restriction, including without limitation the rights
++ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++ * copies of the Software, and to permit persons to whom the Software is
++ * furnished to do so, subject to the following conditions:
++ * 
++ * The above copyright notice and this permission notice shall be included in
++ * all copies or substantial portions of the Software.
++ * 
++ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++ * SOFTWARE. */
++
++#include "includes.h"
++#include "session.h"
++#include "dbutil.h"
++#include "packet.h"
++#include "algo.h"
++#include "buffer.h"
++#include "dss.h"
++#include "ssh.h"
++#include "dbrandom.h"
++#include "kex.h"
++#include "channel.h"
++#include "runopts.h"
++#include "netio.h"
++
++static void checktimeouts(void);
++static long select_timeout(void);
++static int ident_readln(int fd, char* buf, int count);
++static void read_session_identification(void);
++
++struct sshsession ses; /* GLOBAL */
++
++/* called only at the start of a session, set up initial state */
++void common_session_init(int sock_in, int sock_out) {
++	time_t now;
++
++#if DEBUG_TRACE
++	debug_start_net();
++#endif
++
++	TRACE(("enter session_init"))
++
++	ses.sock_in = sock_in;
++	ses.sock_out = sock_out;
++	ses.maxfd = MAX(sock_in, sock_out);
++
++	if (sock_in >= 0) {
++		setnonblocking(sock_in);
++	}
++	if (sock_out >= 0) {
++		setnonblocking(sock_out);
++	}
++
++	ses.socket_prio = DROPBEAR_PRIO_NORMAL;
++	/* Sets it to lowdelay */
++	update_channel_prio();
++
++#if !DROPBEAR_SVR_MULTIUSER
++	/* A sanity check to prevent an accidental configuration option
++	   leaving multiuser systems exposed */
++	{
++		int ret;
++		errno = 0;
++		ret = getgroups(0, NULL);
++		if (!(ret == -1 && errno == ENOSYS)) {
++			dropbear_exit("Non-multiuser Dropbear requires a non-multiuser kernel");
++		}
++	}
++#endif
++
++	now = monotonic_now();
++	ses.connect_time = now;
++	ses.last_packet_time_keepalive_recv = now;
++	ses.last_packet_time_idle = now;
++	ses.last_packet_time_any_sent = 0;
++	ses.last_packet_time_keepalive_sent = 0;
++	
++#if DROPBEAR_FUZZ
++	if (!fuzz.fuzzing)
++#endif
++	{
++	if (pipe(ses.signal_pipe) < 0) {
++		dropbear_exit("Signal pipe failed");
++	}
++	setnonblocking(ses.signal_pipe[0]);
++	setnonblocking(ses.signal_pipe[1]);
++	ses.maxfd = MAX(ses.maxfd, ses.signal_pipe[0]);
++	ses.maxfd = MAX(ses.maxfd, ses.signal_pipe[1]);
++	}
++	
++	ses.writepayload = buf_new(TRANS_MAX_PAYLOAD_LEN);
++	ses.transseq = 0;
++
++	ses.readbuf = NULL;
++	ses.payload = NULL;
++	ses.recvseq = 0;
++
++	initqueue(&ses.writequeue);
++
++	ses.requirenext = SSH_MSG_KEXINIT;
++	ses.dataallowed = 1; /* we can send data until we actually 
++							send the SSH_MSG_KEXINIT */
++	ses.ignorenext = 0;
++	ses.lastpacket = 0;
++	ses.reply_queue_head = NULL;
++	ses.reply_queue_tail = NULL;
++	ses.reply_queue_len = 0;
++
++	/* set all the algos to none */
++	ses.keys = (struct key_context*)m_malloc(sizeof(struct key_context));
++	ses.newkeys = NULL;
++	ses.keys->recv.algo_crypt = &dropbear_nocipher;
++	ses.keys->trans.algo_crypt = &dropbear_nocipher;
++	ses.keys->recv.crypt_mode = &dropbear_mode_none;
++	ses.keys->trans.crypt_mode = &dropbear_mode_none;
++	
++	ses.keys->recv.algo_mac = &dropbear_nohash;
++	ses.keys->trans.algo_mac = &dropbear_nohash;
++
++	ses.keys->algo_kex = NULL;
++	ses.keys->algo_hostkey = -1;
++	ses.keys->recv.algo_comp = DROPBEAR_COMP_NONE;
++	ses.keys->trans.algo_comp = DROPBEAR_COMP_NONE;
++
++#ifndef DISABLE_ZLIB
++	ses.keys->recv.zstream = NULL;
++	ses.keys->trans.zstream = NULL;
++#endif
++
++	/* key exchange buffers */
++	ses.session_id = NULL;
++	ses.kexhashbuf = NULL;
++	ses.transkexinit = NULL;
++	ses.dh_K = NULL;
++	ses.remoteident = NULL;
++
++	ses.chantypes = NULL;
++
++	ses.allowprivport = 0;
++
++#if DROPBEAR_PLUGIN
++        ses.plugin_session = NULL;
++#endif
++
++	TRACE(("leave session_init"))
++}
++
++void session_loop(void(*loophandler)(void)) {
++
++	fd_set readfd, writefd;
++	struct timeval timeout;
++	int val;
++
++	/* main loop, select()s for all sockets in use */
++	for(;;) {
++		const int writequeue_has_space = (ses.writequeue_len <= 2*TRANS_MAX_PAYLOAD_LEN);
++
++		timeout.tv_sec = select_timeout();
++		timeout.tv_usec = 0;
++		DROPBEAR_FD_ZERO(&writefd);
++		DROPBEAR_FD_ZERO(&readfd);
++
++		dropbear_assert(ses.payload == NULL);
++
++		/* We get woken up when signal handlers write to this pipe.
++		   SIGCHLD in svr-chansession is the only one currently. */
++#if DROPBEAR_FUZZ
++		if (!fuzz.fuzzing) 
++#endif
++		{
++		dropbear_fd_set(ses.signal_pipe[0], &readfd);
++		}
++
++		/* set up for channels which can be read/written */
++		setchannelfds(&readfd, &writefd, writequeue_has_space);
++
++		/* Pending connections to test */
++		set_connect_fds(&writefd);
++
++		/* We delay reading from the input socket during initial setup until
++		after we have written out our initial KEXINIT packet (empty writequeue). 
++		This means our initial packet can be in-flight while we're doing a blocking
++		read for the remote ident.
++		We also avoid reading from the socket if the writequeue is full, that avoids
++		replies backing up */
++		if (ses.sock_in != -1 
++			&& (ses.remoteident || isempty(&ses.writequeue)) 
++			&& writequeue_has_space) {
++			dropbear_fd_set(ses.sock_in, &readfd);
++		}
++
++		/* Ordering is important, this test must occur after any other function
++		might have queued packets (such as connection handlers) */
++		if (ses.sock_out != -1 && !isempty(&ses.writequeue)) {
++			dropbear_fd_set(ses.sock_out, &writefd);
++		}
++
++		val = select(ses.maxfd+1, &readfd, &writefd, NULL, &timeout);
++
++		if (ses.exitflag) {
++			dropbear_exit("Terminated by signal");
++		}
++		
++		if (val < 0 && errno != EINTR) {
++			dropbear_exit("Error in select");
++		}
++
++		if (val <= 0) {
++			/* If we were interrupted or the select timed out, we still
++			 * want to iterate over channels etc for reading, to handle
++			 * server processes exiting etc. 
++			 * We don't want to read/write FDs. */
++			DROPBEAR_FD_ZERO(&writefd);
++			DROPBEAR_FD_ZERO(&readfd);
++		}
++		
++		/* We'll just empty out the pipe if required. We don't do
++		any thing with the data, since the pipe's purpose is purely to
++		wake up the select() above. */
++		ses.channel_signal_pending = 0;
++		if (FD_ISSET(ses.signal_pipe[0], &readfd)) {
++			char x;
++			TRACE(("signal pipe set"))
++			while (read(ses.signal_pipe[0], &x, 1) > 0) {}
++			ses.channel_signal_pending = 1;
++		}
++
++		/* check for auth timeout, rekeying required etc */
++		checktimeouts();
++
++		/* process session socket's incoming data */
++		if (ses.sock_in != -1) {
++			if (FD_ISSET(ses.sock_in, &readfd)) {
++				if (!ses.remoteident) {
++					/* blocking read of the version string */
++					read_session_identification();
++				} else {
++					read_packet();
++				}
++			}
++			
++			/* Process the decrypted packet. After this, the read buffer
++			 * will be ready for a new packet */
++			if (ses.payload != NULL) {
++				process_packet();
++			}
++		}
++
++		/* if required, flush out any queued reply packets that
++		were being held up during a KEX */
++		maybe_flush_reply_queue();
++
++		handle_connect_fds(&writefd);
++
++		/* loop handler prior to channelio, in case the server loophandler closes
++		channels on process exit */
++		loophandler();
++
++		/* process pipes etc for the channels, ses.dataallowed == 0
++		 * during rekeying ) */
++		channelio(&readfd, &writefd);
++
++		/* process session socket's outgoing data */
++		if (ses.sock_out != -1) {
++			if (!isempty(&ses.writequeue)) {
++				write_packet();
++			}
++		}
++
++	} /* for(;;) */
++	
++	/* Not reached */
++}
++
++static void cleanup_buf(buffer **buf) {
++	if (!*buf) {
++		return;
++	}
++	buf_burn_free(*buf);
++	*buf = NULL;
++}
++
++/* clean up a session on exit */
++void session_cleanup() {
++	
++	TRACE(("enter session_cleanup"))
++	
++	/* we can't cleanup if we don't know the session state */
++	if (!ses.init_done) {
++		TRACE(("leave session_cleanup: !ses.init_done"))
++		return;
++	}
++
++	/* BEWARE of changing order of functions here. */
++
++	/* Must be before extra_session_cleanup() */
++	chancleanup();
++
++	if (ses.extra_session_cleanup) {
++		ses.extra_session_cleanup();
++	}
++
++	/* After these are freed most functions will fail */
++#if DROPBEAR_CLEANUP
++	/* listeners call cleanup functions, this should occur before
++	other session state is freed. */
++	remove_all_listeners();
++
++	remove_connect_pending();
++
++	while (!isempty(&ses.writequeue)) {
++		buf_free(dequeue(&ses.writequeue));
++	}
++
++	m_free(ses.newkeys);
++#ifndef DISABLE_ZLIB
++	if (ses.keys->recv.zstream != NULL) {
++		if (inflateEnd(ses.keys->recv.zstream) == Z_STREAM_ERROR) {
++			dropbear_exit("Crypto error");
++		}
++		m_free(ses.keys->recv.zstream);
++	}
++	if (ses.keys->trans.zstream != NULL) {
++		if (deflateEnd(ses.keys->trans.zstream) == Z_STREAM_ERROR) {
++			dropbear_exit("Crypto error");
++		}
++		m_free(ses.keys->trans.zstream);
++	}
++#endif
++
++	m_free(ses.remoteident);
++	m_free(ses.authstate.pw_dir);
++	m_free(ses.authstate.pw_name);
++	m_free(ses.authstate.pw_shell);
++	m_free(ses.authstate.pw_passwd);
++	m_free(ses.authstate.username);
++#endif
++
++	cleanup_buf(&ses.session_id);
++	cleanup_buf(&ses.hash);
++	cleanup_buf(&ses.payload);
++	cleanup_buf(&ses.readbuf);
++	cleanup_buf(&ses.writepayload);
++	cleanup_buf(&ses.kexhashbuf);
++	cleanup_buf(&ses.transkexinit);
++	if (ses.dh_K) {
++		mp_clear(ses.dh_K);
++	}
++	m_free(ses.dh_K);
++	if (ses.dh_K_bytes) {
++		buf_burn_free(ses.dh_K_bytes);
++	}
++
++	m_burn(ses.keys, sizeof(struct key_context));
++	m_free(ses.keys);
++
++	TRACE(("leave session_cleanup"))
++}
++
++void send_session_identification() {
++	buffer *writebuf = buf_new(strlen(LOCAL_IDENT "\r\n") + 1);
++	buf_putbytes(writebuf, (const unsigned char *) LOCAL_IDENT "\r\n", strlen(LOCAL_IDENT "\r\n"));
++	writebuf_enqueue(writebuf);
++}
++
++static void read_session_identification() {
++	/* max length of 255 chars */
++	char linebuf[256];
++	int len = 0;
++	char done = 0;
++	int i;
++
++	/* Servers may send other lines of data before sending the
++	 * version string, client must be able to process such lines.
++	 * If they send more than 50 lines, something is wrong */
++	for (i = IS_DROPBEAR_CLIENT ? 50 : 1; i > 0; i--) {
++		len = ident_readln(ses.sock_in, linebuf, sizeof(linebuf));
++
++		if (len < 0 && errno != EINTR) {
++			/* It failed */
++			break;
++		}
++
++		if (len >= 4 && memcmp(linebuf, "SSH-", 4) == 0) {
++			/* start of line matches */
++			done = 1;
++			break;
++		}
++	}
++
++	if (!done) {
++		TRACE(("error reading remote ident: %s\n", strerror(errno)))
++		ses.remoteclosed();
++	} else {
++		/* linebuf is already null terminated */
++		ses.remoteident = m_malloc(len);
++		memcpy(ses.remoteident, linebuf, len);
++	}
++
++	/* Shall assume that 2.x will be backwards compatible. */
++	if (strncmp(ses.remoteident, "SSH-2.", 6) != 0
++			&& strncmp(ses.remoteident, "SSH-1.99-", 9) != 0) {
++		dropbear_exit("Incompatible remote version '%s'", ses.remoteident);
++	}
++
++	DEBUG1(("remoteident: %s", ses.remoteident))
++
++}
++
++/* returns the length including null-terminating zero on success,
++ * or -1 on failure */
++static int ident_readln(int fd, char* buf, int count) {
++	
++	char in;
++	int pos = 0;
++	int num = 0;
++	fd_set fds;
++	struct timeval timeout;
++
++	TRACE(("enter ident_readln"))
++
++	if (count < 1) {
++		return -1;
++	}
++
++	DROPBEAR_FD_ZERO(&fds);
++
++	/* select since it's a non-blocking fd */
++	
++	/* leave space to null-terminate */
++	while (pos < count-1) {
++
++		dropbear_fd_set(fd, &fds);
++
++		timeout.tv_sec = 1;
++		timeout.tv_usec = 0;
++		if (select(fd+1, &fds, NULL, NULL, &timeout) < 0) {
++			if (errno == EINTR) {
++				continue;
++			}
++			TRACE(("leave ident_readln: select error"))
++			return -1;
++		}
++
++		checktimeouts();
++		
++		/* Have to go one byte at a time, since we don't want to read past
++		 * the end, and have to somehow shove bytes back into the normal
++		 * packet reader */
++		if (FD_ISSET(fd, &fds)) {
++			num = read(fd, &in, 1);
++			/* a "\n" is a newline, "\r" we want to read in and keep going
++			 * so that it won't be read as part of the next line */
++			if (num < 0) {
++				/* error */
++				if (errno == EINTR) {
++					continue; /* not a real error */
++				}
++				TRACE(("leave ident_readln: read error"))
++				return -1;
++			}
++			if (num == 0) {
++				/* EOF */
++				TRACE(("leave ident_readln: EOF"))
++				return -1;
++			}
++
++#if DROPBEAR_FUZZ
++			fuzz_dump(&in, 1);
++#endif
++
++			if (in == '\n') {
++				/* end of ident string */
++				break;
++			}
++			/* we don't want to include '\r's */
++			if (in != '\r') {
++				buf[pos] = in;
++				pos++;
++			}
++		}
++	}
++
++	buf[pos] = '\0';
++	TRACE(("leave ident_readln: return %d", pos+1))
++	return pos+1;
++}
++
++void ignore_recv_response() {
++	/* Do nothing */
++	TRACE(("Ignored msg_request_response"))
++}
++
++static void send_msg_keepalive(void) {
++	time_t old_time_idle = ses.last_packet_time_idle;
++	struct Channel *chan = get_any_ready_channel();
++
++	CHECKCLEARTOWRITE();
++
++	if (chan) {
++		/* Channel requests are preferable, more implementations
++		handle them than SSH_MSG_GLOBAL_REQUEST */
++		TRACE(("keepalive channel request %d", chan->index))
++		start_send_channel_request(chan, DROPBEAR_KEEPALIVE_STRING);
++	} else {
++		TRACE(("keepalive global request"))
++		/* Some peers will reply with SSH_MSG_REQUEST_FAILURE, 
++		some will reply with SSH_MSG_UNIMPLEMENTED, some will exit. */
++		buf_putbyte(ses.writepayload, SSH_MSG_GLOBAL_REQUEST); 
++		buf_putstring(ses.writepayload, DROPBEAR_KEEPALIVE_STRING,
++			strlen(DROPBEAR_KEEPALIVE_STRING));
++	}
++	buf_putbyte(ses.writepayload, 1); /* want_reply */
++	encrypt_packet();
++
++	ses.last_packet_time_keepalive_sent = monotonic_now();
++
++	/* keepalives shouldn't update idle timeout, reset it back */
++	ses.last_packet_time_idle = old_time_idle;
++}
++
++/* Returns the difference in seconds, clamped to LONG_MAX */
++static long elapsed(time_t now, time_t prev) {
++	time_t del = now - prev;
++	if (del > LONG_MAX) {
++		return LONG_MAX;
++	}
++	return (long)del;
++}
++
++/* Check all timeouts which are required. Currently these are the time for
++ * user authentication, and the automatic rekeying. */
++static void checktimeouts() {
++
++	time_t now;
++	now = monotonic_now();
++
++	if (IS_DROPBEAR_SERVER && ses.authstate.authdone != 1
++		&& elapsed(now, ses.connect_time) >= AUTH_TIMEOUT) {
++			dropbear_close("Timeout before auth");
++	}
++
++	/* we can't rekey if we haven't done remote ident exchange yet */
++	if (ses.remoteident == NULL) {
++		return;
++	}
++
++	if (!ses.kexstate.sentkexinit
++			&& (elapsed(now, ses.kexstate.lastkextime) >= KEX_REKEY_TIMEOUT
++			|| ses.kexstate.datarecv+ses.kexstate.datatrans >= KEX_REKEY_DATA
++			|| ses.kexstate.needrekey)) {
++		TRACE(("rekeying after timeout or max data reached"))
++		ses.kexstate.needrekey = 0;
++		send_msg_kexinit();
++	}
++
++	if (opts.keepalive_secs > 0 && ses.authstate.authdone) {
++		/* Avoid sending keepalives prior to auth - those are
++		not valid pre-auth packet types */
++
++		/* Send keepalives if we've been idle */
++		if (elapsed(now, ses.last_packet_time_any_sent) >= opts.keepalive_secs) {
++			send_msg_keepalive();
++		}
++
++		/* Also send an explicit keepalive message to trigger a response
++		if the remote end hasn't sent us anything */
++		if (elapsed(now, ses.last_packet_time_keepalive_recv) >= opts.keepalive_secs
++			&& elapsed(now, ses.last_packet_time_keepalive_sent) >= opts.keepalive_secs) {
++			send_msg_keepalive();
++		}
++
++		if (elapsed(now, ses.last_packet_time_keepalive_recv)
++			>= opts.keepalive_secs * DEFAULT_KEEPALIVE_LIMIT) {
++			dropbear_exit("Keepalive timeout");
++		}
++	}
++
++	if (opts.idle_timeout_secs > 0
++			&& elapsed(now, ses.last_packet_time_idle) >= opts.idle_timeout_secs) {
++		dropbear_close("Idle timeout");
++	}
++
++	if (opts.max_duration_secs > 0
++			&& elapsed(now, ses.connect_time) >= opts.max_duration_secs) {
++		dropbear_close("Max duration reached");
++	}
++}
++
++static void update_timeout(long limit, time_t now, time_t last_event, long * timeout) {
++	TRACE2(("update_timeout limit %ld, now %llu, last %llu, timeout %ld",
++		limit,
++		(unsigned long long)now,
++		(unsigned long long)last_event, *timeout))
++	if (last_event > 0 && limit > 0) {
++		*timeout = MIN(*timeout, MAX(0, limit - elapsed(now, last_event)));
++		TRACE2(("new timeout %ld", *timeout))
++	}
++}
++
++static long select_timeout() {
++	/* determine the minimum timeout that might be required, so
++	as to avoid waking when unneccessary */
++	long timeout = KEX_REKEY_TIMEOUT;
++	time_t now = monotonic_now();
++
++	if (!ses.kexstate.sentkexinit) {
++		update_timeout(KEX_REKEY_TIMEOUT, now, ses.kexstate.lastkextime, &timeout);
++	}
++	if (ses.kexstate.needrekey) {
++		timeout = 0;
++	}
++
++	if (ses.authstate.authdone != 1 && IS_DROPBEAR_SERVER) {
++		/* AUTH_TIMEOUT is only relevant before authdone */
++		update_timeout(AUTH_TIMEOUT, now, ses.connect_time, &timeout);
++	}
++
++	if (ses.authstate.authdone) {
++		update_timeout(opts.keepalive_secs, now,
++			MAX(ses.last_packet_time_keepalive_recv, ses.last_packet_time_keepalive_sent),
++			&timeout);
++	}
++
++	update_timeout(opts.idle_timeout_secs, now, ses.last_packet_time_idle,
++		&timeout);
++
++	update_timeout(opts.max_duration_secs, now, ses.connect_time,
++		&timeout);
++
++	/* clamp negative timeouts to zero - event has already triggered */
++	return MAX(timeout, 0);
++}
++
++const char* get_user_shell() {
++	/* an empty shell should be interpreted as "/bin/sh" */
++	if (ses.authstate.pw_shell[0] == '\0') {
++		return "/bin/sh";
++	} else {
++		return ses.authstate.pw_shell;
++	}
++}
++void fill_passwd(const char* username) {
++	struct passwd *pw = NULL;
++	if (ses.authstate.pw_name)
++		m_free(ses.authstate.pw_name);
++	if (ses.authstate.pw_dir)
++		m_free(ses.authstate.pw_dir);
++	if (ses.authstate.pw_shell)
++		m_free(ses.authstate.pw_shell);
++	if (ses.authstate.pw_passwd)
++		m_free(ses.authstate.pw_passwd);
++
++	pw = getpwnam(username);
++	if (!pw) {
++		return;
++	}
++	ses.authstate.pw_uid = pw->pw_uid;
++	ses.authstate.pw_gid = pw->pw_gid;
++	ses.authstate.pw_name = m_strdup(pw->pw_name);
++	ses.authstate.pw_dir = m_strdup(pw->pw_dir);
++	ses.authstate.pw_shell = m_strdup(pw->pw_shell);
++	{
++		char *passwd_crypt = pw->pw_passwd;
++#ifdef HAVE_SHADOW_H
++		/* "x" for the passwd crypt indicates shadow should be used */
++		if (pw->pw_passwd && strcmp(pw->pw_passwd, "x") == 0) {
++			/* get the shadow password */
++			struct spwd *spasswd = getspnam(ses.authstate.pw_name);
++			if (spasswd && spasswd->sp_pwdp) {
++				passwd_crypt = spasswd->sp_pwdp;
++			} else {
++				/* Fail if missing in /etc/shadow */
++				passwd_crypt = "!!";
++			}
++		}
++#endif
++		if (!passwd_crypt) {
++			/* android supposedly returns NULL */
++			passwd_crypt = "!!";
++		}
++		ses.authstate.pw_passwd = m_strdup(passwd_crypt);
++	}
++}
++
++/* Called when channels are modified */
++void update_channel_prio() {
++	enum dropbear_prio new_prio;
++	int any = 0;
++	unsigned int i;
++
++	TRACE(("update_channel_prio"))
++
++	if (ses.sock_out < 0) {
++		TRACE(("leave update_channel_prio: no socket"))
++		return;
++	}
++
++	new_prio = DROPBEAR_PRIO_NORMAL;
++	for (i = 0; i < ses.chansize; i++) {
++		struct Channel *channel = ses.channels[i];
++		if (!channel) {
++			continue;
++		}
++		any = 1;
++		if (channel->prio == DROPBEAR_PRIO_LOWDELAY) {
++			new_prio = DROPBEAR_PRIO_LOWDELAY;
++			break;
++		}
++	}
++
++	if (any == 0) {
++		/* lowdelay during setup */
++		TRACE(("update_channel_prio: not any"))
++		new_prio = DROPBEAR_PRIO_LOWDELAY;
++	}
++
++	if (new_prio != ses.socket_prio) {
++		TRACE(("Dropbear priority transitioning %d -> %d", ses.socket_prio, new_prio))
++		set_sock_priority(ses.sock_out, new_prio);
++		ses.socket_prio = new_prio;
++	}
++}
++
+diff -uN dropbear-2026.94/src/dropbear.h dropbear/src/dropbear.h
+--- dropbear-2026.94/src/dropbear.h	1969-12-31 19:00:00.000000000 -0500
++++ dropbear/src/dropbear.h	2026-12-02 22:45:14.170062070 -0500
 @@ -0,0 +1,16 @@
 +
 +#ifndef _DROPBEAR_H_
@@ -167,9 +2163,9 @@ diff -uN dropbear-2024.86/src/dropbear.h dropbear/src/dropbear.h
 +static void main_noinetd(int argc, char ** argv, const char* multipath);
 +
 +#endif
-diff -uN dropbear-2024.86/src/libdropbear.h dropbear/src/libdropbear.h
---- dropbear-2024.86/src/libdropbear.h	1969-12-31 19:00:00.000000000 -0500
-+++ dropbear/src/libdropbear.h	2025-01-20 00:25:40.547109447 -0500
+diff -uN dropbear-2026.94/src/libdropbear.h dropbear/src/libdropbear.h
+--- dropbear-2026.94/src/libdropbear.h	1969-12-31 19:00:00.000000000 -0500
++++ dropbear/src/libdropbear.h	2026-12-02 22:45:14.170062070 -0500
 @@ -0,0 +1,51 @@
 +#ifndef _LIBDROPBEAR_H_
 +#define _LIBDROPBEAR_H_
@@ -222,9 +2218,9 @@ diff -uN dropbear-2024.86/src/libdropbear.h dropbear/src/libdropbear.h
 +#define ENABLE_LIBDROPBEAR
 +
 +#endif /* _LIBDROPBEAR_H_ */
-diff -uN dropbear-2024.86/src/svr-authpasswd.c dropbear/src/svr-authpasswd.c
---- dropbear-2024.86/src/svr-authpasswd.c	2024-10-22 10:30:00.000000000 -0400
-+++ dropbear/src/svr-authpasswd.c	2024-10-22 10:30:00.000000000 -0400
+diff -uN dropbear-2026.94/src/svr-authpasswd.c dropbear/src/svr-authpasswd.c
+--- dropbear-2026.94/src/svr-authpasswd.c	2026-07-23 07:00:00.000000000 -0400
++++ dropbear/src/svr-authpasswd.c	2026-07-23 07:00:00.000000000 -0400
 @@ -30,6 +30,7 @@
  #include "dbutil.h"
  #include "auth.h"
@@ -265,9 +2261,9 @@ diff -uN dropbear-2024.86/src/svr-authpasswd.c dropbear/src/svr-authpasswd.c
  	}
  	m_burn(password, passwordlen);
  	m_free(password);
-diff -uN dropbear-2024.86/src/svr-authpubkey.c dropbear/src/svr-authpubkey.c
---- dropbear-2024.86/src/svr-authpubkey.c	2024-10-22 10:30:00.000000000 -0400
-+++ dropbear/src/svr-authpubkey.c	2024-10-22 10:30:00.000000000 -0400
+diff -uN dropbear-2026.94/src/svr-authpubkey.c dropbear/src/svr-authpubkey.c
+--- dropbear-2026.94/src/svr-authpubkey.c	2026-07-23 07:00:00.000000000 -0400
++++ dropbear/src/svr-authpubkey.c	2026-07-23 07:00:00.000000000 -0400
 @@ -65,6 +65,7 @@
  #include "packet.h"
  #include "algo.h"
@@ -276,7 +2272,7 @@ diff -uN dropbear-2024.86/src/svr-authpubkey.c dropbear/src/svr-authpubkey.c
  
  #if DROPBEAR_SVR_PUBKEY_AUTH
  
-@@ -458,6 +459,44 @@
+@@ -503,6 +504,44 @@
  		dropbear_exit("Failed to set euid");
  	}
  #endif
@@ -321,7 +2317,7 @@ diff -uN dropbear-2024.86/src/svr-authpubkey.c dropbear/src/svr-authpubkey.c
  	/* check file permissions, also whether file exists */
  	if (checkpubkeyperms() == DROPBEAR_FAILURE) {
  		TRACE(("bad authorized_keys permissions, or file doesn't exist"))
-@@ -488,6 +527,10 @@
+@@ -535,6 +574,10 @@
  	}
  	TRACE(("checkpubkey: opened authorized_keys OK"))
  
@@ -330,11 +2326,669 @@ diff -uN dropbear-2024.86/src/svr-authpubkey.c dropbear/src/svr-authpubkey.c
 +#endif
 +
  	line = buf_new(MAX_AUTHKEYS_LINE);
- 	line_num = 0;
  
-diff -uN dropbear-2024.86/src/svr-chansession.c dropbear/src/svr-chansession.c
---- dropbear-2024.86/src/svr-chansession.c	2024-10-22 10:30:00.000000000 -0400
-+++ dropbear/src/svr-chansession.c	2024-10-22 10:30:00.000000000 -0400
+ 	/* iterate through the lines */
+diff -uN dropbear-2026.94/src/svr-authpubkey.c.orig dropbear/src/svr-authpubkey.c.orig
+--- dropbear-2026.94/src/svr-authpubkey.c.orig	1969-12-31 19:00:00.000000000 -0500
++++ dropbear/src/svr-authpubkey.c.orig	2026-07-23 07:00:00.000000000 -0400
+@@ -0,0 +1,654 @@
++/*
++ * Dropbear - a SSH2 server
++ *
++ * Copyright (c) 2002,2003 Matt Johnston
++ * All rights reserved.
++ *
++ * Permission is hereby granted, free of charge, to any person obtaining a copy
++ * of this software and associated documentation files (the "Software"), to deal
++ * in the Software without restriction, including without limitation the rights
++ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++ * copies of the Software, and to permit persons to whom the Software is
++ * furnished to do so, subject to the following conditions:
++ *
++ * The above copyright notice and this permission notice shall be included in
++ * all copies or substantial portions of the Software.
++ *
++ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++ * SOFTWARE. */
++/*
++ * This file incorporates work covered by the following copyright and
++ * permission notice:
++ *
++ * 	Copyright (c) 2000 Markus Friedl.  All rights reserved.
++ *
++ * 	Redistribution and use in source and binary forms, with or without
++ * 	modification, are permitted provided that the following conditions
++ * 	are met:
++ * 	1. Redistributions of source code must retain the above copyright
++ * 	   notice, this list of conditions and the following disclaimer.
++ * 	2. Redistributions in binary form must reproduce the above copyright
++ * 	   notice, this list of conditions and the following disclaimer in the
++ * 	   documentation and/or other materials provided with the distribution.
++ *
++ * 	THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS OR
++ * 	IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
++ * 	OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
++ * 	IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT, INDIRECT,
++ * 	INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT
++ * 	NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
++ * 	DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
++ * 	THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
++ * 	(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
++ * 	THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
++ *
++ * This copyright and permission notice applies to the code parsing public keys
++ * options string which can also be found in OpenSSH auth2-pubkey.c file
++ * (user_key_allowed2). It has been adapted to work with buffers.
++ *
++ */
++
++/* Process a pubkey auth request */
++
++#include "includes.h"
++#include "session.h"
++#include "dbutil.h"
++#include "buffer.h"
++#include "signkey.h"
++#include "auth.h"
++#include "ssh.h"
++#include "packet.h"
++#include "algo.h"
++#include "runopts.h"
++
++#if DROPBEAR_SVR_PUBKEY_AUTH
++
++/* "ssh-rsa AB" - short but doesn't matter */
++#define MIN_AUTHKEYS_LINE 10
++/* Max length of a valid key line in authkeys. A 16384 bit RSA key (ridiculous) is
++ * 2786 bytes.
++ * An addition limit DROPBEAR_MAX_LINE_LENGTH (10000) will stop file parsing entirely */
++#define MAX_AUTHKEYS_LINE 3000
++
++static char * authorized_keys_filepath(void);
++static int checkpubkey(const char* keyalgo, unsigned int keyalgolen,
++		const unsigned char* keyblob, unsigned int keybloblen,
++		struct PubKeyOptions **ret_options);
++static int checkpubkeyperms(void);
++static void send_msg_userauth_pk_ok(const char* sigalgo, unsigned int sigalgolen,
++		const unsigned char* keyblob, unsigned int keybloblen);
++static int checkfileperm(char * filename);
++
++/* process a pubkey auth request, sending success or failure message as
++ * appropriate */
++void svr_auth_pubkey(int valid_user) {
++
++	unsigned char testkey; /* whether we're just checking if a key is usable */
++	char* sigalgo = NULL;
++	unsigned int sigalgolen;
++	const char* keyalgo;
++	unsigned int keyalgolen;
++	unsigned char* keyblob = NULL;
++	unsigned int keybloblen;
++	unsigned int sign_payload_length;
++	buffer * signbuf = NULL;
++	sign_key * key = NULL;
++	char* fp = NULL;
++	enum signature_type sigtype;
++	enum signkey_type keytype;
++	int auth_failure = 1;
++	struct PubKeyOptions *pubkey_options = NULL;
++
++	TRACE(("enter pubkeyauth"))
++
++	/* 0 indicates user just wants to check if key can be used, 1 is an
++	 * actual attempt*/
++	testkey = (buf_getbool(ses.payload) == 0);
++
++	sigalgo = buf_getstring(ses.payload, &sigalgolen);
++	keybloblen = buf_getint(ses.payload);
++	keyblob = buf_getptr(ses.payload, keybloblen);
++
++	if (!valid_user) {
++		/* Return failure once we have read the contents of the packet
++		required to validate a public key.
++		Avoids blind user enumeration though it isn't possible to prevent
++		testing for user existence if the public key is known */
++		send_msg_userauth_failure(0, 0);
++		goto out;
++	}
++
++	sigtype = signature_type_from_name(sigalgo, sigalgolen);
++	if (sigtype == DROPBEAR_SIGNATURE_NONE) {
++		send_msg_userauth_failure(0, 0);
++		goto out;
++	}
++
++	keytype = signkey_type_from_signature(sigtype);
++	keyalgo = signkey_name_from_type(keytype, &keyalgolen);
++
++#if DROPBEAR_PLUGIN
++    if (svr_ses.plugin_instance != NULL) {
++        char *options_buf;
++        if (svr_ses.plugin_instance->checkpubkey(
++                    svr_ses.plugin_instance,
++                    &ses.plugin_session,
++                    keyalgo,
++                    keyalgolen,
++                    keyblob,
++                    keybloblen,
++                    ses.authstate.username) == DROPBEAR_SUCCESS) {
++            /* Success */
++            auth_failure = 0;
++
++            /* Options provided? */
++            options_buf = ses.plugin_session->get_options(ses.plugin_session);
++            if (options_buf) {
++                struct buf temp_buf = {
++                    .data = (unsigned char *)options_buf,
++                    .len = strlen(options_buf),
++                    .pos = 0,
++                    .size = 0
++                };
++                pubkey_options = svr_parse_pubkey_options(&temp_buf, 0, "plugin");
++                if (pubkey_options == NULL) {
++                    /* Fail immediately as the plugin provided wrong options */
++                    send_msg_userauth_failure(0, 0);
++                    goto out;
++                }
++            }
++        }
++    }
++#endif
++	/* check if the key is valid */
++	if (auth_failure) {
++		int status = checkpubkey(keyalgo, keyalgolen, keyblob, keybloblen, &pubkey_options);
++		auth_failure = (status != DROPBEAR_SUCCESS);
++	}
++
++	if (auth_failure) {
++		/* MAX_PUBKEY_QUERIES allows a greater limit of pubkey queries
++		 * than the standard maxauthtries.
++		 * Start counting failures (incrfail) only when it's reaching
++		 * the limit.
++		 */
++		unsigned int free_query_limit =
++			MAX(0, MAX_PUBKEY_QUERIES - (int)svr_opts.maxauthtries);
++		int incrfail = ses.authstate.serv_pubkey_query_count >= free_query_limit;
++		send_msg_userauth_failure(0, incrfail);
++		ses.authstate.serv_pubkey_query_count++;
++		goto out;
++	}
++
++	/* let them know that the key is ok to use */
++	if (testkey) {
++		send_msg_userauth_pk_ok(sigalgo, sigalgolen, keyblob, keybloblen);
++		goto out;
++	}
++
++	/* now we can actually verify the signature */
++
++	/* get the key */
++	key = new_sign_key();
++	if (buf_get_pub_key(ses.payload, key, &keytype) == DROPBEAR_FAILURE) {
++		send_msg_userauth_failure(0, 1);
++		goto out;
++	}
++
++#if DROPBEAR_SK_ECDSA || DROPBEAR_SK_ED25519
++	key->sk_flags_mask = SSH_SK_USER_PRESENCE_REQD;
++#if DROPBEAR_SVR_PUBKEY_OPTIONS_BUILT
++	if (pubkey_options->no_touch_required_flag) {
++		key->sk_flags_mask &= ~SSH_SK_USER_PRESENCE_REQD;
++	}
++	if (pubkey_options->verify_required_flag) {
++		key->sk_flags_mask |= SSH_SK_USER_VERIFICATION_REQD;
++	}
++#endif /* DROPBEAR_SVR_PUBKEY_OPTIONS_BUILT */
++#endif
++
++	/* create the data which has been signed - this a string containing
++	 * session_id, concatenated with the payload packet up to the signature */
++	assert(ses.payload_beginning <= ses.payload->pos);
++	sign_payload_length = ses.payload->pos - ses.payload_beginning;
++	signbuf = buf_new(ses.payload->pos + 4 + ses.session_id->len);
++	buf_putbufstring(signbuf, ses.session_id);
++
++	/* The entire contents of the payload prior. */
++	buf_setpos(ses.payload, ses.payload_beginning);
++	buf_putbytes(signbuf,
++		buf_getptr(ses.payload, sign_payload_length),
++		sign_payload_length);
++	buf_incrpos(ses.payload, sign_payload_length);
++
++	buf_setpos(signbuf, 0);
++
++	/* ... and finally verify the signature */
++	fp = sign_key_fingerprint(keyblob, keybloblen);
++	if (buf_verify(ses.payload, key, sigtype, signbuf) == DROPBEAR_SUCCESS) {
++		if (ses.authstate.pubkey_options == NULL) {
++			ses.authstate.pubkey_options = pubkey_options;
++			pubkey_options = NULL;
++		}
++		if (svr_opts.multiauthmethod && (ses.authstate.authtypes & ~AUTH_TYPE_PUBKEY)) {
++			/* successful pubkey authentication, but extra auth required */
++			dropbear_log(LOG_NOTICE,
++					"Pubkey auth succeeded for '%s' with %s key %s from %s, extra auth required",
++					ses.authstate.pw_name,
++					signkey_name_from_type(keytype, NULL), fp,
++					svr_ses.addrstring);
++			ses.authstate.authtypes &= ~AUTH_TYPE_PUBKEY; /* pubkey auth ok, delete the method flag */
++			send_msg_userauth_failure(1, 0); /* Send partial success */
++		} else {
++			/* successful authentication */
++			dropbear_log(LOG_NOTICE,
++					"Pubkey auth succeeded for '%s' with %s key %s from %s",
++					ses.authstate.pw_name,
++					signkey_name_from_type(keytype, NULL), fp,
++					svr_ses.addrstring);
++			send_msg_userauth_success();
++		}
++#if DROPBEAR_PLUGIN
++		if ((ses.plugin_session != NULL) && (svr_ses.plugin_instance->auth_success != NULL)) {
++		    /* Was authenticated through the external plugin. tell plugin that signature verification was ok */
++		    svr_ses.plugin_instance->auth_success(ses.plugin_session);
++		}
++#endif
++	} else {
++		dropbear_log(LOG_WARNING,
++				"Pubkey auth bad signature for '%s' with key %s from %s",
++				ses.authstate.pw_name, fp, svr_ses.addrstring);
++		send_msg_userauth_failure(0, 1);
++	}
++	m_free(fp);
++
++out:
++	/* cleanup stuff */
++	if (signbuf) {
++		buf_free(signbuf);
++	}
++	if (sigalgo) {
++		m_free(sigalgo);
++	}
++	if (key) {
++		sign_key_free(key);
++		key = NULL;
++	}
++	if (pubkey_options) {
++		svr_pubkey_options_cleanup(pubkey_options);
++		pubkey_options = NULL;
++	}
++	TRACE(("leave pubkeyauth"))
++}
++
++/* Reply that the key is valid for auth, this is sent when the user sends
++ * a straight copy of their pubkey to test, to avoid having to perform
++ * expensive signing operations with a worthless key */
++static void send_msg_userauth_pk_ok(const char* sigalgo, unsigned int sigalgolen,
++		const unsigned char* keyblob, unsigned int keybloblen) {
++
++	TRACE(("enter send_msg_userauth_pk_ok"))
++	CHECKCLEARTOWRITE();
++
++	buf_putbyte(ses.writepayload, SSH_MSG_USERAUTH_PK_OK);
++	buf_putstring(ses.writepayload, sigalgo, sigalgolen);
++	buf_putstring(ses.writepayload, (const char*)keyblob, keybloblen);
++
++	encrypt_packet();
++	TRACE(("leave send_msg_userauth_pk_ok"))
++
++}
++
++/* Key options are optionally returned in ret_options.
++   Should be passed with *ret_options = NULL, will only be populated
++   on success return. */
++static int checkpubkey_line(buffer* line, int line_num, const char* filename,
++		const char* algo, unsigned int algolen,
++		const unsigned char* keyblob, unsigned int keybloblen,
++		struct PubKeyOptions ** ret_options) {
++	buffer *options_buf = NULL;
++	char *info_str = NULL;
++	unsigned int pos, len, infopos, infolen;
++	int ret = DROPBEAR_FAILURE;
++
++	if (ret_options) {
++		*ret_options = NULL;
++	}
++
++	if (line->len < MIN_AUTHKEYS_LINE || line->len > MAX_AUTHKEYS_LINE) {
++		TRACE(("checkpubkey_line: bad line length %d", line->len))
++		goto out;
++	}
++
++	if (memchr(line->data, 0x0, line->len) != NULL) {
++		TRACE(("checkpubkey_line: bad line has null char"))
++		goto out;
++	}
++
++	/* compare the algorithm. +3 so we have enough bytes to read a space and some base64 characters too. */
++	if (line->pos + algolen+3 > line->len) {
++		goto out;
++	}
++	/* check the key type */
++	if (strncmp((const char *) buf_getptr(line, algolen), algo, algolen) != 0) {
++		int is_comment = 0;
++		unsigned char *options_start = NULL;
++		int options_len = 0;
++		int escape, quoted;
++
++		/* skip over any comments or leading whitespace */
++		while (line->pos < line->len) {
++			const char c = buf_getbyte(line);
++			if (c == ' ' || c == '\t') {
++				continue;
++			} else if (c == '#') {
++				is_comment = 1;
++				break;
++			}
++			buf_decrpos(line, 1);
++			break;
++		}
++		if (is_comment) {
++			/* next line */
++			goto out;
++		}
++
++		/* remember start of options */
++		options_start = buf_getptr(line, 1);
++		quoted = 0;
++		escape = 0;
++		options_len = 0;
++
++		/* figure out where the options are */
++		while (line->pos < line->len) {
++			const char c = buf_getbyte(line);
++			if (!quoted && (c == ' ' || c == '\t')) {
++				break;
++			}
++			escape = (!escape && c == '\\');
++			if (!escape && c == '"') {
++				quoted = !quoted;
++			}
++			options_len++;
++		}
++		options_buf = buf_new(options_len);
++		buf_putbytes(options_buf, options_start, options_len);
++
++		/* compare the algorithm. +3 so we have enough bytes to read a space and some base64 characters too. */
++		if (line->pos + algolen+3 > line->len) {
++			goto out;
++		}
++		if (strncmp((const char *) buf_getptr(line, algolen), algo, algolen) != 0) {
++			goto out;
++		}
++	}
++	buf_incrpos(line, algolen);
++
++	/* check for space (' ') character */
++	if (buf_getbyte(line) != ' ') {
++		TRACE(("checkpubkey_line: space character expected, isn't there"))
++		goto out;
++	}
++
++	/* find the length of base64 data */
++	pos = line->pos;
++	for (len = 0; line->pos < line->len; len++) {
++		if (buf_getbyte(line) == ' ') {
++			break;
++		}
++	}
++
++	/* find out the length of the public key info, stop at the first space */
++	infopos = line->pos;
++	for (infolen = 0; line->pos < line->len; infolen++) {
++		const char c = buf_getbyte(line);
++		if (c == ' ') {
++			break;
++		}
++		/* We have an allowlist - authorized_keys lines can't be fully trusted,
++		some shell scripts may do unsafe things with env var values */
++		if (!(ascii_isalnum(c) || strchr(".,_-+@", c))) {
++			TRACE(("Not setting SSH_PUBKEYINFO, special characters"))
++			infolen = 0;
++			break;
++		}
++	}
++	if (infolen > 0) {
++		info_str = m_malloc(infolen + 1);
++		buf_setpos(line, infopos);
++		strncpy(info_str, buf_getptr(line, infolen), infolen);
++	}
++
++	/* truncate to base64 data length */
++	buf_setpos(line, pos);
++	buf_setlen(line, line->pos + len);
++
++	TRACE(("checkpubkey_line: line pos = %d len = %d", line->pos, line->len))
++
++	ret = cmp_base64_key(keyblob, keybloblen, (const unsigned char *) algo, algolen, line, NULL);
++
++	/* free pubkey_info if it is filled */
++	if (ret == DROPBEAR_SUCCESS) {
++#if DROPBEAR_SVR_PUBKEY_OPTIONS_BUILT
++		if (ret_options) {
++			*ret_options = svr_parse_pubkey_options(options_buf, line_num, filename);
++			if (*ret_options == NULL) {
++				ret = DROPBEAR_FAILURE;
++				goto out;
++			}
++			/* take the (optional) public key information */
++			(*ret_options)->info_env = info_str;
++			info_str = NULL;
++		}
++#endif
++	}
++
++out:
++	if (options_buf) {
++		buf_free(options_buf);
++	}
++	if (info_str) {
++		m_free(info_str);
++	}
++	return ret;
++}
++
++/* Returns the full path to the user's authorized_keys file in an
++ * allocated string which caller must free. */
++static char *authorized_keys_filepath() {
++	size_t len = 0;
++	char *pathname = NULL, *dir = NULL;
++	const char *filename = "authorized_keys";
++
++	dir = expand_homedir_path_home(svr_opts.authorized_keys_dir,
++				       ses.authstate.pw_dir);
++
++	/* allocate max required pathname storage,
++	 * = dir + "/" + "authorized_keys" + '\0' */;
++	len = strlen(dir) + strlen(filename) + 2;
++	pathname = m_malloc(len);
++	snprintf(pathname, len, "%s/%s", dir, filename);
++	m_free(dir);
++	return pathname;
++}
++
++/* Checks whether a specified publickey (and associated algorithm) is an
++ * acceptable key for authentication */
++/* Returns DROPBEAR_SUCCESS if key is ok for auth, DROPBEAR_FAILURE otherwise */
++static int checkpubkey(const char* keyalgo, unsigned int keyalgolen,
++		const unsigned char* keyblob, unsigned int keybloblen,
++		struct PubKeyOptions **ret_options) {
++
++	FILE * authfile = NULL;
++	char * filename = NULL;
++	int ret = DROPBEAR_FAILURE;
++	buffer * line = NULL;
++	int line_num;
++	uid_t origuid;
++	gid_t origgid;
++
++	TRACE(("enter checkpubkey"))
++
++#if DROPBEAR_SVR_MULTIUSER
++	/* access the file as the authenticating user. */
++	origuid = getuid();
++	origgid = getgid();
++	if ((setegid(ses.authstate.pw_gid)) < 0 ||
++		(seteuid(ses.authstate.pw_uid)) < 0) {
++		dropbear_exit("Failed to set euid");
++	}
++#endif
++	/* check file permissions, also whether file exists */
++	if (checkpubkeyperms() == DROPBEAR_FAILURE) {
++		TRACE(("bad authorized_keys permissions, or file doesn't exist"))
++	} else {
++		int fd;
++		/* we don't need to check pw and pw_dir for validity, since
++		 * its been done in checkpubkeyperms. */
++		filename = authorized_keys_filepath();
++		fd = open(filename, O_RDONLY | O_NONBLOCK);
++		if (fd >= 0) {
++			authfile = fdopen(fd, "r");
++			if (!authfile) {
++				/* fdopen could fail with ENOMEM */
++				m_close(fd);
++			}
++		}
++		if (!authfile) {
++			TRACE(("checkpubkey: failed opening %s: %s", filename, strerror(errno)))
++		}
++	}
++#if DROPBEAR_SVR_MULTIUSER
++	if ((seteuid(origuid)) < 0 ||
++		(setegid(origgid)) < 0) {
++		dropbear_exit("Failed to revert euid");
++	}
++#endif
++
++	if (authfile == NULL) {
++		goto out;
++	}
++	TRACE(("checkpubkey: opened authorized_keys OK"))
++
++	line = buf_new(MAX_AUTHKEYS_LINE);
++
++	/* iterate through the lines */
++	for (line_num = 1; line_num <= MAX_AUTHKEYS_LINE_COUNT; line_num++) {
++		if (buf_getline(line, authfile) == DROPBEAR_FAILURE) {
++			/* EOF reached */
++			TRACE(("checkpubkey: authorized_keys EOF reached"))
++			break;
++		}
++
++		ret = checkpubkey_line(line, line_num, filename, keyalgo, keyalgolen,
++			keyblob, keybloblen, ret_options);
++		if (ret == DROPBEAR_SUCCESS) {
++			break;
++		}
++	}
++
++	if (line_num > MAX_AUTHKEYS_LINE_COUNT) {
++		TRACE(("authorized_keys line limit"))
++	}
++
++out:
++	if (authfile) {
++		fclose(authfile);
++	}
++	if (line) {
++		buf_free(line);
++	}
++	m_free(filename);
++	TRACE(("leave checkpubkey: ret=%d", ret))
++	return ret;
++}
++
++
++/* Returns DROPBEAR_SUCCESS if file permissions for pubkeys are ok,
++ * DROPBEAR_FAILURE otherwise.
++ * Checks that the authorized_keys path permissions are all owned by either
++ * root or the user, and are g-w, o-w.
++ * When this path is inside the user's home dir it checks up to and including
++ * the home dir, otherwise it checks every path component. */
++static int checkpubkeyperms() {
++	char *path = authorized_keys_filepath(), *sep = NULL;
++	int ret = DROPBEAR_SUCCESS;
++
++	TRACE(("enter checkpubkeyperms"))
++
++	/* Walk back up path checking permissions, stopping at either homedir,
++	 * or root if the path is outside of the homedir. */
++	while ((sep = strrchr(path, '/')) != NULL) {
++		if (sep == path) {	/* root directory */
++			sep++;
++		}
++		*sep = '\0';
++		if (checkfileperm(path) != DROPBEAR_SUCCESS) {
++			TRACE(("checkpubkeyperms: bad perm on %s", path))
++			ret = DROPBEAR_FAILURE;
++		}
++		if (strcmp(path, ses.authstate.pw_dir) == 0 || strcmp(path, "/") == 0) {
++			break;
++		}
++	}
++
++	/* all looks ok, return success */
++	m_free(path);
++
++	TRACE(("leave checkpubkeyperms"))
++	return ret;
++}
++
++/* Checks that a file is owned by the user or root, and isn't writable by
++ * group or other */
++/* returns DROPBEAR_SUCCESS or DROPBEAR_FAILURE */
++static int checkfileperm(char * filename) {
++	struct stat filestat;
++	int badperm = 0;
++
++	TRACE(("enter checkfileperm(%s)", filename))
++
++	if (stat(filename, &filestat) != 0) {
++		TRACE(("leave checkfileperm: stat() != 0"))
++		return DROPBEAR_FAILURE;
++	}
++	/* check ownership - user or root only*/
++	if (filestat.st_uid != ses.authstate.pw_uid
++			&& filestat.st_uid != 0) {
++		badperm = 1;
++		TRACE(("wrong ownership"))
++	}
++	/* check permissions - don't want group or others +w */
++	if (filestat.st_mode & (S_IWGRP | S_IWOTH)) {
++		badperm = 1;
++		TRACE(("wrong perms"))
++	}
++	if (badperm) {
++		if (!ses.authstate.perm_warn) {
++			ses.authstate.perm_warn = 1;
++			dropbear_log(LOG_INFO, "%s must be owned by user or root, and not writable by group or others", filename);
++		}
++		TRACE(("leave checkfileperm: failure perms/owner"))
++		return DROPBEAR_FAILURE;
++	}
++
++	TRACE(("leave checkfileperm: success"))
++	return DROPBEAR_SUCCESS;
++}
++
++#if DROPBEAR_FUZZ
++void fuzz_checkpubkey_line(buffer* line, int line_num, char* filename,
++		const char* algo, unsigned int algolen,
++		const unsigned char* keyblob, unsigned int keybloblen) {
++	struct PubKeyOptions *options = NULL;
++	checkpubkey_line(line, line_num, filename, algo, algolen, keyblob, keybloblen, &options);
++	svr_pubkey_options_cleanup(options);
++}
++#endif
++
++#endif
+diff -uN dropbear-2026.94/src/svr-chansession.c dropbear/src/svr-chansession.c
+--- dropbear-2026.94/src/svr-chansession.c	2026-07-23 07:00:00.000000000 -0400
++++ dropbear/src/svr-chansession.c	2026-07-23 07:00:00.000000000 -0400
 @@ -37,6 +37,7 @@
  #include "agentfwd.h"
  #include "runopts.h"
@@ -360,7 +3014,7 @@ diff -uN dropbear-2024.86/src/svr-chansession.c dropbear/src/svr-chansession.c
  	TRACE(("sesscheckclose, pid %d, exitpid %d", chansess->pid, chansess->exit.exitpid))
  
  	if (chansess->exit.exitpid != -1) {
-@@ -594,6 +605,13 @@
+@@ -608,6 +619,13 @@
  		return DROPBEAR_FAILURE;
  	}
  
@@ -374,7 +3028,7 @@ diff -uN dropbear-2024.86/src/svr-chansession.c dropbear/src/svr-chansession.c
  	/* allocate the pty */
  	if (chansess->master != -1) {
  		dropbear_exit("Multiple pty requests");
-@@ -608,9 +626,6 @@
+@@ -622,9 +640,6 @@
  		dropbear_exit("Out of memory"); /* TODO disconnect */
  	}
  
@@ -384,7 +3038,7 @@ diff -uN dropbear-2024.86/src/svr-chansession.c dropbear/src/svr-chansession.c
  	pty_setowner(pw, chansess->tty);
  
  	/* Set up the rows/col counts */
-@@ -695,7 +710,117 @@
+@@ -709,7 +724,117 @@
  			}
  		}
  	}
@@ -503,9 +3157,1123 @@ diff -uN dropbear-2024.86/src/svr-chansession.c dropbear/src/svr-chansession.c
  
  	/* take global command into account */
  	if (svr_opts.forced_command) {
-diff -uN dropbear-2024.86/src/svr-main.c dropbear/src/svr-main.c
---- dropbear-2024.86/src/svr-main.c	2024-10-22 10:30:00.000000000 -0400
-+++ dropbear/src/svr-main.c	2024-10-22 10:30:00.000000000 -0400
+diff -uN dropbear-2026.94/src/svr-chansession.c.orig dropbear/src/svr-chansession.c.orig
+--- dropbear-2026.94/src/svr-chansession.c.orig	1969-12-31 19:00:00.000000000 -0500
++++ dropbear/src/svr-chansession.c.orig	2026-07-23 07:00:00.000000000 -0400
+@@ -0,0 +1,1110 @@
++/*
++ * Dropbear - a SSH2 server
++ * 
++ * Copyright (c) 2002,2003 Matt Johnston
++ * All rights reserved.
++ * 
++ * Permission is hereby granted, free of charge, to any person obtaining a copy
++ * of this software and associated documentation files (the "Software"), to deal
++ * in the Software without restriction, including without limitation the rights
++ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++ * copies of the Software, and to permit persons to whom the Software is
++ * furnished to do so, subject to the following conditions:
++ * 
++ * The above copyright notice and this permission notice shall be included in
++ * all copies or substantial portions of the Software.
++ * 
++ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++ * SOFTWARE. */
++
++#include "includes.h"
++#include "packet.h"
++#include "buffer.h"
++#include "session.h"
++#include "dbutil.h"
++#include "channel.h"
++#include "chansession.h"
++#include "sshpty.h"
++#include "termcodes.h"
++#include "ssh.h"
++#include "dbrandom.h"
++#include "x11fwd.h"
++#include "agentfwd.h"
++#include "runopts.h"
++#include "auth.h"
++
++/* Handles sessions (either shells or programs) requested by the client */
++
++static int sessioncommand(struct Channel *channel, struct ChanSess *chansess,
++		int iscmd, int issubsys);
++static int sessionpty(struct ChanSess * chansess);
++static int sessionsignal(const struct ChanSess *chansess);
++static int noptycommand(struct Channel *channel, struct ChanSess *chansess);
++static int ptycommand(struct Channel *channel, struct ChanSess *chansess);
++static int sessionwinchange(const struct ChanSess *chansess);
++static void execchild(const void *user_data_chansess);
++static void addchildpid(struct ChanSess *chansess, pid_t pid);
++static void sesssigchild_handler(int val);
++static void closechansess(const struct Channel *channel);
++static void cleanupchansess(const struct Channel *channel);
++static int newchansess(struct Channel *channel);
++static void chansessionrequest(struct Channel *channel);
++static int sesscheckclose(struct Channel *channel);
++
++static void send_exitsignalstatus(const struct Channel *channel);
++static void send_msg_chansess_exitstatus(const struct Channel * channel,
++		const struct ChanSess * chansess);
++static void send_msg_chansess_exitsignal(const struct Channel * channel,
++		const struct ChanSess * chansess);
++static void get_termmodes(const struct ChanSess *chansess);
++
++const struct ChanType svrchansess = {
++	"session", /* name */
++	newchansess, /* inithandler */
++	sesscheckclose, /* checkclosehandler */
++	chansessionrequest, /* reqhandler */
++	closechansess, /* closehandler */
++	cleanupchansess /* cleanup */
++};
++
++/* Returns whether the channel is ready to close. The child process
++   must not be running (has never started, or has exited) */
++static int sesscheckclose(struct Channel *channel) {
++	struct ChanSess *chansess = (struct ChanSess*)channel->typedata;
++	TRACE(("sesscheckclose, pid %d, exitpid %d", chansess->pid, chansess->exit.exitpid))
++
++	if (chansess->exit.exitpid != -1) {
++		channel->flushing = 1;
++	}
++	return chansess->pid == 0 || chansess->exit.exitpid != -1;
++}
++
++/* Handler for childs exiting, store the state for return to the client */
++
++/* There's a particular race we have to watch out for: if the forked child
++ * executes, exits, and this signal-handler is called, all before the parent
++ * gets to run, then the childpids[] array won't have the pid in it. Hence we
++ * use the svr_ses.lastexit struct to hold the exit, which is then compared by
++ * the parent when it runs. This work correctly at least in the case of a
++ * single shell spawned (ie the usual case) */
++void svr_chansess_checksignal(void) {
++	int status;
++	pid_t pid;
++
++	if (!ses.channel_signal_pending) {
++		return;
++	}
++
++	while ((pid = waitpid(-1, &status, WNOHANG)) > 0) {
++		unsigned int i;
++		struct exitinfo *ex = NULL;
++		TRACE(("svr_chansess_checksignal : pid %d", pid))
++
++		ex = NULL;
++		/* find the corresponding chansess */
++		for (i = 0; i < svr_ses.childpidsize; i++) {
++			if (svr_ses.childpids[i].pid == pid) {
++				TRACE(("found match session"));
++				ex = &svr_ses.childpids[i].chansess->exit;
++				break;
++			}
++		}
++
++		/* If the pid wasn't matched, then we might have hit the race mentioned
++		 * above. So we just store the info for the parent to deal with */
++		if (ex == NULL) {
++			TRACE(("using lastexit"));
++			ex = &svr_ses.lastexit;
++		}
++
++		ex->exitpid = pid;
++		if (WIFEXITED(status)) {
++			ex->exitstatus = WEXITSTATUS(status);
++		}
++		if (WIFSIGNALED(status)) {
++			ex->exitsignal = WTERMSIG(status);
++#if !defined(AIX) && defined(WCOREDUMP)
++			ex->exitcore = WCOREDUMP(status);
++#else
++			ex->exitcore = 0;
++#endif
++		} else {
++			/* we use this to determine how pid exited */
++			ex->exitsignal = -1;
++		}
++	}
++}
++
++static void sesssigchild_handler(int UNUSED(dummy)) {
++	struct sigaction sa_chld;
++
++	const int saved_errno = errno;
++
++	/* Make sure that the main select() loop wakes up */
++	while (1) {
++		/* isserver is just a random byte to write. We can't do anything
++		about an error so should just ignore it */
++		if (write(ses.signal_pipe[1], &ses.isserver, 1) == 1
++				|| errno != EINTR) {
++			break;
++		}
++	}
++
++	sa_chld.sa_handler = sesssigchild_handler;
++	sa_chld.sa_flags = SA_NOCLDSTOP;
++	sigemptyset(&sa_chld.sa_mask);
++	sigaction(SIGCHLD, &sa_chld, NULL);
++
++	errno = saved_errno;
++}
++
++/* send the exit status or the signal causing termination for a session */
++static void send_exitsignalstatus(const struct Channel *channel) {
++
++	struct ChanSess *chansess = (struct ChanSess*)channel->typedata;
++
++	if (chansess->exit.exitpid >= 0) {
++		if (chansess->exit.exitsignal > 0) {
++			send_msg_chansess_exitsignal(channel, chansess);
++		} else {
++			send_msg_chansess_exitstatus(channel, chansess);
++		}
++	}
++}
++
++/* send the exitstatus to the client */
++static void send_msg_chansess_exitstatus(const struct Channel * channel,
++		const struct ChanSess * chansess) {
++
++	dropbear_assert(chansess->exit.exitpid != -1);
++	dropbear_assert(chansess->exit.exitsignal == -1);
++
++	CHECKCLEARTOWRITE();
++
++	buf_putbyte(ses.writepayload, SSH_MSG_CHANNEL_REQUEST);
++	buf_putint(ses.writepayload, channel->remotechan);
++	buf_putstring(ses.writepayload, "exit-status", 11);
++	buf_putbyte(ses.writepayload, 0); /* boolean FALSE */
++	buf_putint(ses.writepayload, chansess->exit.exitstatus);
++
++	encrypt_packet();
++
++}
++
++/* send the signal causing the exit to the client */
++static void send_msg_chansess_exitsignal(const struct Channel * channel,
++		const struct ChanSess * chansess) {
++
++	int i;
++	char* signame = NULL;
++	dropbear_assert(chansess->exit.exitpid != -1);
++	dropbear_assert(chansess->exit.exitsignal > 0);
++
++	TRACE(("send_msg_chansess_exitsignal %d", chansess->exit.exitsignal))
++
++	CHECKCLEARTOWRITE();
++
++	/* we check that we can match a signal name, otherwise
++	 * don't send anything */
++	for (i = 0; signames[i].name != NULL; i++) {
++		if (signames[i].signal == chansess->exit.exitsignal) {
++			signame = signames[i].name;
++			break;
++		}
++	}
++
++	if (signame == NULL) {
++		return;
++	}
++
++	buf_putbyte(ses.writepayload, SSH_MSG_CHANNEL_REQUEST);
++	buf_putint(ses.writepayload, channel->remotechan);
++	buf_putstring(ses.writepayload, "exit-signal", 11);
++	buf_putbyte(ses.writepayload, 0); /* boolean FALSE */
++	buf_putstring(ses.writepayload, signame, strlen(signame));
++	buf_putbyte(ses.writepayload, chansess->exit.exitcore);
++	buf_putstring(ses.writepayload, "", 0); /* error msg */
++	buf_putstring(ses.writepayload, "", 0); /* lang */
++
++	encrypt_packet();
++}
++
++/* set up a session channel */
++static int newchansess(struct Channel *channel) {
++
++	struct ChanSess *chansess;
++
++	TRACE(("new chansess %p", (void*)channel))
++
++	dropbear_assert(channel->typedata == NULL);
++
++	chansess = (struct ChanSess*)m_malloc(sizeof(struct ChanSess));
++	chansess->cmd = NULL;
++	chansess->connection_string = NULL;
++	chansess->client_string = NULL;
++	chansess->pid = 0;
++
++	/* pty details */
++	chansess->master = -1;
++	chansess->slave = -1;
++	chansess->tty = NULL;
++	chansess->term = NULL;
++
++	chansess->exit.exitpid = -1;
++
++	channel->typedata = chansess;
++
++#if DROPBEAR_X11FWD
++	chansess->x11listener = NULL;
++	chansess->x11authprot = NULL;
++	chansess->x11authcookie = NULL;
++#endif
++
++#if DROPBEAR_SVR_AGENTFWD
++	chansess->agentlistener = NULL;
++	chansess->agentfile = NULL;
++	chansess->agentdir = NULL;
++#endif
++
++	/* Will drop to DROPBEAR_PRIO_NORMAL if a non-tty command starts */
++	channel->prio = DROPBEAR_PRIO_LOWDELAY;
++
++	return 0;
++
++}
++
++static struct logininfo* 
++chansess_login_alloc(const struct ChanSess *chansess) {
++	struct logininfo * li;
++	li = login_alloc_entry(chansess->pid, ses.authstate.username,
++			svr_ses.remotehost, chansess->tty);
++	return li;
++}
++
++/* send exit status message before the channel is closed */
++static void closechansess(const struct Channel *channel) {
++	struct ChanSess *chansess;
++
++	TRACE(("enter closechansess"))
++
++	chansess = (struct ChanSess*)channel->typedata;
++
++	if (chansess == NULL) {
++		TRACE(("leave closechansess: chansess == NULL"))
++		return;
++	}
++
++	send_exitsignalstatus(channel);
++	TRACE(("leave closechansess"))
++}
++
++/* clean a session channel */
++static void cleanupchansess(const struct Channel *channel) {
++
++	struct ChanSess *chansess;
++	unsigned int i;
++	struct logininfo *li;
++
++	TRACE(("enter closechansess"))
++
++	chansess = (struct ChanSess*)channel->typedata;
++
++	if (chansess == NULL) {
++		TRACE(("leave closechansess: chansess == NULL"))
++		return;
++	}
++
++	m_free(chansess->cmd);
++	m_free(chansess->term);
++	m_free(chansess->original_command);
++
++	if (chansess->tty) {
++		/* write the utmp/wtmp login record */
++		li = chansess_login_alloc(chansess);
++
++		svr_raise_gid_utmp();
++		login_logout(li);
++		svr_restore_gid();
++
++		login_free_entry(li);
++
++		pty_release(chansess->tty);
++		m_free(chansess->tty);
++	}
++
++#if DROPBEAR_X11FWD
++	x11cleanup(chansess);
++#endif
++
++#if DROPBEAR_SVR_AGENTFWD
++	svr_agentcleanup(chansess);
++#endif
++
++	/* clear child pid entries */
++	for (i = 0; i < svr_ses.childpidsize; i++) {
++		if (svr_ses.childpids[i].chansess == chansess) {
++			dropbear_assert(svr_ses.childpids[i].pid > 0);
++			TRACE(("closing pid %d", svr_ses.childpids[i].pid))
++			TRACE(("exitpid is %d", chansess->exit.exitpid))
++			svr_ses.childpids[i].pid = -1;
++			svr_ses.childpids[i].chansess = NULL;
++		}
++	}
++				
++	m_free(chansess);
++
++	TRACE(("leave closechansess"))
++}
++
++/* Handle requests for a channel. These can be execution requests,
++ * or x11/authagent forwarding. These are passed to appropriate handlers */
++static void chansessionrequest(struct Channel *channel) {
++
++	char * type = NULL;
++	unsigned int typelen;
++	unsigned char wantreply;
++	int ret = 1;
++	struct ChanSess *chansess;
++
++	TRACE(("enter chansessionrequest"))
++
++	type = buf_getstring(ses.payload, &typelen);
++	wantreply = buf_getbool(ses.payload);
++
++	if (typelen > MAX_NAME_LEN) {
++		TRACE(("leave chansessionrequest: type too long")) /* XXX send error?*/
++		goto out;
++	}
++
++	chansess = (struct ChanSess*)channel->typedata;
++	dropbear_assert(chansess != NULL);
++	TRACE(("type is %s", type))
++
++	if (strcmp(type, "window-change") == 0) {
++		ret = sessionwinchange(chansess);
++	} else if (strcmp(type, "shell") == 0) {
++		ret = sessioncommand(channel, chansess, 0, 0);
++	} else if (strcmp(type, "pty-req") == 0) {
++		ret = sessionpty(chansess);
++	} else if (strcmp(type, "exec") == 0) {
++		ret = sessioncommand(channel, chansess, 1, 0);
++	} else if (strcmp(type, "subsystem") == 0) {
++		ret = sessioncommand(channel, chansess, 1, 1);
++#if DROPBEAR_X11FWD
++	} else if (strcmp(type, "x11-req") == 0) {
++		ret = x11req(chansess);
++#endif
++#if DROPBEAR_SVR_AGENTFWD
++	} else if (strcmp(type, "auth-agent-req@openssh.com") == 0) {
++		ret = svr_agentreq(chansess);
++#endif
++	} else if (strcmp(type, "signal") == 0) {
++		ret = sessionsignal(chansess);
++	} else {
++		/* etc, todo "env", "subsystem" */
++	}
++
++out:
++
++	if (wantreply) {
++		if (ret == DROPBEAR_SUCCESS) {
++			send_msg_channel_success(channel);
++		} else {
++			send_msg_channel_failure(channel);
++		}
++	}
++
++	m_free(type);
++	TRACE(("leave chansessionrequest"))
++}
++
++
++/* Send a signal to a session's process as requested by the client*/
++static int sessionsignal(const struct ChanSess *chansess) {
++	TRACE(("sessionsignal"))
++
++	int sig = 0;
++	char* signame = NULL;
++	int i;
++
++	if (chansess->pid == 0) {
++		TRACE(("sessionsignal: done no pid"))
++		/* haven't got a process pid yet */
++		return DROPBEAR_FAILURE;
++	}
++
++	if (svr_opts.forced_command || svr_pubkey_has_forced_command()) {
++		TRACE(("disallowed signal for forced_command"));
++		return DROPBEAR_FAILURE;
++	}
++
++	if (DROPBEAR_SVR_MULTIUSER && !DROPBEAR_SVR_DROP_PRIVS) {
++		TRACE(("disallow signal without drop privs"));
++		return DROPBEAR_FAILURE;
++	}
++
++	signame = buf_getstring(ses.payload, NULL);
++
++	for (i = 0; signames[i].name != NULL; i++) {
++		if (strcmp(signames[i].name, signame) == 0) {
++			sig = signames[i].signal;
++			break;
++		}
++	}
++
++	m_free(signame);
++
++	TRACE(("sessionsignal: pid %d signal %d", (int)chansess->pid, sig))
++	if (sig == 0) {
++		/* failed */
++		return DROPBEAR_FAILURE;
++	}
++			
++	if (kill(chansess->pid, sig) < 0) {
++		TRACE(("sessionsignal: kill() errored"))
++		return DROPBEAR_FAILURE;
++	} 
++
++	return DROPBEAR_SUCCESS;
++}
++
++/* Let the process know that the window size has changed, as notified from the
++ * client. Returns DROPBEAR_SUCCESS or DROPBEAR_FAILURE */
++static int sessionwinchange(const struct ChanSess *chansess) {
++
++	int termc, termr, termw, termh;
++
++	if (chansess->master < 0) {
++		/* haven't got a pty yet */
++		return DROPBEAR_FAILURE;
++	}
++			
++	termc = buf_getint(ses.payload);
++	termr = buf_getint(ses.payload);
++	termw = buf_getint(ses.payload);
++	termh = buf_getint(ses.payload);
++	
++	pty_change_window_size(chansess->master, termr, termc, termw, termh);
++
++	return DROPBEAR_SUCCESS;
++}
++
++static void get_termmodes(const struct ChanSess *chansess) {
++
++	struct termios termio;
++	unsigned char opcode;
++	unsigned int value;
++	const struct TermCode * termcode;
++	unsigned int len;
++
++	TRACE(("enter get_termmodes"))
++
++	/* Term modes */
++	/* We'll ignore errors and continue if we can't set modes.
++	 * We're ignoring baud rates since they seem evil */
++	if (tcgetattr(chansess->master, &termio) == -1) {
++		return;
++	}
++
++	len = buf_getint(ses.payload);
++	TRACE(("term mode str %d p->l %d p->p %d", 
++				len, ses.payload->len , ses.payload->pos));
++	if (len != ses.payload->len - ses.payload->pos) {
++		dropbear_exit("Bad term mode string");
++	}
++
++	if (len == 0) {
++		TRACE(("leave get_termmodes: empty terminal modes string"))
++		return;
++	}
++
++	while (((opcode = buf_getbyte(ses.payload)) != 0x00) && opcode <= 159) {
++
++		/* must be before checking type, so that value is consumed even if
++		 * we don't use it */
++		value = buf_getint(ses.payload);
++
++		/* handle types of code */
++		if (opcode > MAX_TERMCODE) {
++			continue;
++		}
++		termcode = &termcodes[(unsigned int)opcode];
++		
++
++		switch (termcode->type) {
++
++			case TERMCODE_NONE:
++				break;
++
++			case TERMCODE_CONTROLCHAR:
++				termio.c_cc[termcode->mapcode] = value;
++				break;
++
++			case TERMCODE_INPUT:
++				if (value) {
++					termio.c_iflag |= termcode->mapcode;
++				} else {
++					termio.c_iflag &= ~(termcode->mapcode);
++				}
++				break;
++
++			case TERMCODE_OUTPUT:
++				if (value) {
++					termio.c_oflag |= termcode->mapcode;
++				} else {
++					termio.c_oflag &= ~(termcode->mapcode);
++				}
++				break;
++
++			case TERMCODE_LOCAL:
++				if (value) {
++					termio.c_lflag |= termcode->mapcode;
++				} else {
++					termio.c_lflag &= ~(termcode->mapcode);
++				}
++				break;
++
++			case TERMCODE_CONTROL:
++				if (value) {
++					termio.c_cflag |= termcode->mapcode;
++				} else {
++					termio.c_cflag &= ~(termcode->mapcode);
++				}
++				break;
++				
++		}
++	}
++	if (tcsetattr(chansess->master, TCSANOW, &termio) < 0) {
++		dropbear_log(LOG_INFO, "Error setting terminal attributes");
++	}
++	TRACE(("leave get_termmodes"))
++}
++
++/* Set up a session pty which will be used to execute the shell or program.
++ * The pty is allocated now, and kept for when the shell/program executes.
++ * Returns DROPBEAR_SUCCESS or DROPBEAR_FAILURE */
++static int sessionpty(struct ChanSess * chansess) {
++
++	unsigned int termlen;
++	char namebuf[65];
++	struct passwd * pw = NULL;
++
++	TRACE(("enter sessionpty"))
++
++	if (!svr_pubkey_allows_pty()) {
++		TRACE(("leave sessionpty : pty forbidden by public key option"))
++		return DROPBEAR_FAILURE;
++	}
++
++	chansess->term = buf_getstring(ses.payload, &termlen);
++	if (termlen > MAX_TERM_LEN) {
++		/* TODO send disconnect ? */
++		TRACE(("leave sessionpty: term len too long"))
++		return DROPBEAR_FAILURE;
++	}
++
++	/* allocate the pty */
++	if (chansess->master != -1) {
++		dropbear_exit("Multiple pty requests");
++	}
++	if (pty_allocate(&chansess->master, &chansess->slave, namebuf, 64) == 0) {
++		TRACE(("leave sessionpty: failed to allocate pty"))
++		return DROPBEAR_FAILURE;
++	}
++	
++	chansess->tty = m_strdup(namebuf);
++	if (!chansess->tty) {
++		dropbear_exit("Out of memory"); /* TODO disconnect */
++	}
++
++	pw = getpwnam(ses.authstate.pw_name);
++	if (!pw)
++		dropbear_exit("getpwnam failed after succeeding previously");
++	pty_setowner(pw, chansess->tty);
++
++	/* Set up the rows/col counts */
++	sessionwinchange(chansess);
++
++	/* Read the terminal modes */
++	get_termmodes(chansess);
++
++	TRACE(("leave sessionpty"))
++	return DROPBEAR_SUCCESS;
++}
++
++#if !DROPBEAR_VFORK
++static void make_connection_string(struct ChanSess *chansess) {
++	char *local_ip, *local_port, *remote_ip, *remote_port;
++	size_t len;
++	get_socket_address(ses.sock_in, &local_ip, &local_port, &remote_ip, &remote_port, 0);
++
++	/* "remoteip remoteport localip localport" */
++	len = strlen(local_ip) + strlen(remote_ip) + 20;
++	chansess->connection_string = m_malloc(len);
++	snprintf(chansess->connection_string, len, "%s %s %s %s", remote_ip, remote_port, local_ip, local_port);
++
++	/* deprecated but bash only loads .bashrc if SSH_CLIENT is set */ 
++	/* "remoteip remoteport localport" */
++	len = strlen(remote_ip) + 20;
++	chansess->client_string = m_malloc(len);
++	snprintf(chansess->client_string, len, "%s %s %s", remote_ip, remote_port, local_port);
++
++	m_free(local_ip);
++	m_free(local_port);
++	m_free(remote_ip);
++	m_free(remote_port);
++}
++#endif
++
++/* Handle a command request from the client. This is used for both shell
++ * and command-execution requests, and passes the command to
++ * noptycommand or ptycommand as appropriate.
++ * Returns DROPBEAR_SUCCESS or DROPBEAR_FAILURE */
++static int sessioncommand(struct Channel *channel, struct ChanSess *chansess,
++		int iscmd, int issubsys) {
++
++	unsigned int cmdlen = 0;
++	int ret;
++
++	TRACE(("enter sessioncommand %d", channel->index))
++
++	if (chansess->pid != 0) {
++		/* Note that only one command can _succeed_. The client might try
++		 * one command (which fails), then try another. Ie fallback
++		 * from sftp to scp */
++		TRACE(("leave sessioncommand, already have a command"))
++		return DROPBEAR_FAILURE;
++	}
++
++	if (iscmd) {
++		/* "exec" */
++		if (chansess->cmd == NULL) {
++			chansess->cmd = buf_getstring(ses.payload, &cmdlen);
++
++			if (cmdlen > MAX_CMD_LEN) {
++				m_free(chansess->cmd);
++				/* TODO - send error - too long ? */
++				TRACE(("leave sessioncommand, command too long %d", cmdlen))
++				return DROPBEAR_FAILURE;
++			}
++		}
++		if (issubsys) {
++#if DROPBEAR_SFTPSERVER
++			if ((cmdlen == 4) && strncmp(chansess->cmd, "sftp", 4) == 0) {
++				char *expand_path = expand_homedir_path(SFTPSERVER_PATH);
++				m_free(chansess->cmd);
++				chansess->cmd = m_strdup(expand_path);
++				m_free(expand_path);
++			} else 
++#endif
++			{
++				m_free(chansess->cmd);
++				TRACE(("leave sessioncommand, unknown subsystem"))
++				return DROPBEAR_FAILURE;
++			}
++		}
++	}
++	
++
++	/* take global command into account */
++	if (svr_opts.forced_command) {
++		if (chansess->cmd) {
++			chansess->original_command = chansess->cmd;
++		} else {
++			chansess->original_command = m_strdup("");
++		}
++		chansess->cmd = m_strdup(svr_opts.forced_command);
++	} else {
++		/* take public key option 'command' into account */
++		svr_pubkey_set_forced_command(chansess);
++	}
++
++
++#if LOG_COMMANDS
++	if (chansess->cmd) {
++		dropbear_log(LOG_INFO, "User %s executing '%s'", 
++						ses.authstate.pw_name, chansess->cmd);
++	} else {
++		dropbear_log(LOG_INFO, "User %s executing login shell", 
++						ses.authstate.pw_name);
++	}
++#endif
++
++	/* uClinux will vfork(), so there'll be a race as 
++	connection_string is freed below. */
++#if !DROPBEAR_VFORK
++	make_connection_string(chansess);
++#endif
++
++	if (chansess->term == NULL) {
++		/* no pty */
++		ret = noptycommand(channel, chansess);
++		if (ret == DROPBEAR_SUCCESS) {
++			channel->prio = DROPBEAR_PRIO_NORMAL;
++			update_channel_prio();
++		}
++	} else {
++		/* want pty */
++		ret = ptycommand(channel, chansess);
++	}
++
++#if !DROPBEAR_VFORK
++	m_free(chansess->connection_string);
++	m_free(chansess->client_string);
++#endif
++
++	if (ret == DROPBEAR_FAILURE) {
++		m_free(chansess->cmd);
++	}
++	TRACE(("leave sessioncommand, ret %d", ret))
++	return ret;
++}
++
++/* Execute a command and set up redirection of stdin/stdout/stderr without a
++ * pty.
++ * Returns DROPBEAR_SUCCESS or DROPBEAR_FAILURE */
++static int noptycommand(struct Channel *channel, struct ChanSess *chansess) {
++	int ret;
++
++	TRACE(("enter noptycommand"))
++	ret = spawn_command(execchild, chansess, 
++			&channel->writefd, &channel->readfd, &channel->errfd,
++			&chansess->pid);
++
++	if (ret == DROPBEAR_FAILURE) {
++		return ret;
++	}
++
++	ses.maxfd = MAX(ses.maxfd, channel->writefd);
++	ses.maxfd = MAX(ses.maxfd, channel->readfd);
++	ses.maxfd = MAX(ses.maxfd, channel->errfd);
++	channel->bidir_fd = 0;
++
++	addchildpid(chansess, chansess->pid);
++
++	if (svr_ses.lastexit.exitpid != -1) {
++		unsigned int i;
++		TRACE(("parent side: lastexitpid is %d", svr_ses.lastexit.exitpid))
++		/* The child probably exited and the signal handler triggered
++		 * possibly before we got around to adding the childpid. So we fill
++		 * out its data manually */
++		for (i = 0; i < svr_ses.childpidsize; i++) {
++			if (svr_ses.childpids[i].pid == svr_ses.lastexit.exitpid) {
++				TRACE(("found match for lastexitpid"))
++				svr_ses.childpids[i].chansess->exit = svr_ses.lastexit;
++				svr_ses.lastexit.exitpid = -1;
++				break;
++			}
++		}
++	}
++
++	TRACE(("leave noptycommand"))
++	return DROPBEAR_SUCCESS;
++}
++
++/* Execute a command or shell within a pty environment, and set up
++ * redirection as appropriate.
++ * Returns DROPBEAR_SUCCESS or DROPBEAR_FAILURE */
++static int ptycommand(struct Channel *channel, struct ChanSess *chansess) {
++
++	pid_t pid;
++	struct logininfo *li = NULL;
++#if DO_MOTD
++	buffer * motdbuf = NULL;
++	int len;
++	struct stat sb;
++	char *hushpath = NULL;
++#endif
++
++	TRACE(("enter ptycommand"))
++
++	/* we need to have a pty allocated */
++	if (chansess->master == -1 || chansess->tty == NULL) {
++		dropbear_log(LOG_WARNING, "No pty was allocated, couldn't execute");
++		return DROPBEAR_FAILURE;
++	}
++	
++#if DROPBEAR_VFORK
++	pid = vfork();
++#else
++	pid = fork();
++#endif
++	if (pid < 0)
++		return DROPBEAR_FAILURE;
++
++	if (pid == 0) {
++		/* child */
++		
++		TRACE(("back to normal sigchld"))
++		/* Revert to normal sigchld handling */
++		if (signal(SIGCHLD, SIG_DFL) == SIG_ERR) {
++			dropbear_exit("signal() error");
++		}
++		
++		/* redirect stdin/stdout/stderr */
++		close(chansess->master);
++
++		pty_make_controlling_tty(&chansess->slave, chansess->tty);
++		
++		if ((dup2(chansess->slave, STDIN_FILENO) < 0) ||
++			(dup2(chansess->slave, STDOUT_FILENO) < 0)) {
++			TRACE(("leave ptycommand: error redirecting filedesc"))
++			return DROPBEAR_FAILURE;
++			}
++
++		/* write the utmp/wtmp login record - must be after changing the
++		 * terminal used for stdout with the dup2 above, otherwise
++		 * the wtmp login will not be recorded */
++		li = chansess_login_alloc(chansess);
++
++		svr_raise_gid_utmp();
++		login_login(li);
++		svr_restore_gid();
++
++		login_free_entry(li);
++
++		/* Can now dup2 stderr. Messages from login_login() have gone
++		to the parent stderr */
++		if (dup2(chansess->slave, STDERR_FILENO) < 0) {
++			TRACE(("leave ptycommand: error redirecting filedesc"))
++			return DROPBEAR_FAILURE;
++		}
++
++		close(chansess->slave);
++
++#if DO_MOTD
++		if (svr_opts.domotd && !chansess->cmd) {
++			/* don't show the motd if ~/.hushlogin exists */
++
++			/* 12 == strlen("/.hushlogin\0") */
++			len = strlen(ses.authstate.pw_dir) + 12; 
++
++			hushpath = m_malloc(len);
++			snprintf(hushpath, len, "%s/.hushlogin", ses.authstate.pw_dir);
++
++			if (stat(hushpath, &sb) < 0) {
++				char *expand_path = NULL;
++				/* more than a screenful is stupid IMHO */
++				motdbuf = buf_new(MOTD_MAXSIZE);
++				expand_path = expand_homedir_path(MOTD_FILENAME);
++				if (buf_readfile(motdbuf, expand_path) == DROPBEAR_SUCCESS) {
++					/* incase it is full size, add LF at last position */
++					if (motdbuf->len == motdbuf->size) motdbuf->data[motdbuf->len - 1]=10;
++					buf_setpos(motdbuf, 0);
++					while (motdbuf->pos != motdbuf->len) {
++						len = motdbuf->len - motdbuf->pos;
++						len = write(STDOUT_FILENO, 
++								buf_getptr(motdbuf, len), len);
++						buf_incrpos(motdbuf, len);
++					}
++				}
++				m_free(expand_path);
++				buf_free(motdbuf);
++
++			}
++			m_free(hushpath);
++		}
++#endif /* DO_MOTD */
++
++		execchild(chansess);
++		/* not reached */
++
++	} else {
++		/* parent */
++		TRACE(("continue ptycommand: parent"))
++		chansess->pid = pid;
++
++		/* add a child pid */
++		addchildpid(chansess, pid);
++
++		close(chansess->slave);
++		channel->writefd = chansess->master;
++		channel->readfd = chansess->master;
++		/* don't need to set stderr here */
++		ses.maxfd = MAX(ses.maxfd, chansess->master);
++		channel->bidir_fd = 0;
++
++		setnonblocking(chansess->master);
++
++	}
++
++	TRACE(("leave ptycommand"))
++	return DROPBEAR_SUCCESS;
++}
++
++/* Add the pid of a child to the list for exit-handling */
++static void addchildpid(struct ChanSess *chansess, pid_t pid) {
++
++	unsigned int i;
++	for (i = 0; i < svr_ses.childpidsize; i++) {
++		if (svr_ses.childpids[i].pid == -1) {
++			break;
++		}
++	}
++
++	/* need to increase size */
++	if (i == svr_ses.childpidsize) {
++		svr_ses.childpids = (struct ChildPid*)m_realloc(svr_ses.childpids,
++				sizeof(struct ChildPid) * (svr_ses.childpidsize+1));
++		svr_ses.childpidsize++;
++	}
++	
++	TRACE(("addchildpid %d pid %d for chansess %p", i, pid, chansess))
++	svr_ses.childpids[i].pid = pid;
++	svr_ses.childpids[i].chansess = chansess;
++
++}
++
++/* Clean up, drop to user privileges, set up the environment and execute
++ * the command/shell. This function does not return. */
++static void execchild(const void *user_data) {
++	const struct ChanSess *chansess = user_data;
++	char *usershell = NULL;
++	char *cp = NULL;
++	char *envcp = getenv("LANG");
++	if (envcp != NULL) {
++		cp = m_strdup(envcp);
++	}
++
++	/* with uClinux we'll have vfork()ed, so don't want to overwrite the
++	 * hostkey. can't think of a workaround to clear it */
++#if !DROPBEAR_VFORK
++	/* wipe the hostkey */
++	sign_key_free(svr_opts.hostkey);
++	svr_opts.hostkey = NULL;
++
++	/* overwrite the prng state */
++	seedrandom();
++#endif
++
++	/* clear environment if -e was not set */
++	/* if we're debugging using valgrind etc, we need to keep the LD_PRELOAD
++	 * etc. This is hazardous, so should only be used for debugging. */
++	if ( !svr_opts.pass_on_env) {
++#ifndef DEBUG_VALGRIND
++#ifdef HAVE_CLEARENV
++		clearenv();
++#else /* don't HAVE_CLEARENV */
++		/* Yay for posix. */
++		if (environ) {
++			environ[0] = NULL;
++		}
++#endif /* HAVE_CLEARENV */
++#endif /* DEBUG_VALGRIND */
++	}
++
++#if !DROPBEAR_SVR_DROP_PRIVS
++	svr_switch_user();
++#endif
++
++	/* set env vars */
++	addnewvar("USER", ses.authstate.pw_name);
++	addnewvar("LOGNAME", ses.authstate.pw_name);
++	addnewvar("HOME", ses.authstate.pw_dir);
++	addnewvar("SHELL", get_user_shell());
++	if (getuid() == 0) {
++		addnewvar("PATH", DEFAULT_ROOT_PATH);
++	} else {
++		addnewvar("PATH", DEFAULT_PATH);
++	}
++	if (cp != NULL) {
++		addnewvar("LANG", cp);
++		m_free(cp);
++	}	
++	if (chansess->term != NULL) {
++		addnewvar("TERM", chansess->term);
++	}
++
++	if (chansess->tty) {
++		addnewvar("SSH_TTY", chansess->tty);
++	}
++	
++	if (chansess->connection_string) {
++		addnewvar("SSH_CONNECTION", chansess->connection_string);
++	}
++
++	if (chansess->client_string) {
++		addnewvar("SSH_CLIENT", chansess->client_string);
++	}
++	
++	if (chansess->original_command) {
++		addnewvar("SSH_ORIGINAL_COMMAND", chansess->original_command);
++	}
++#if DROPBEAR_SVR_PUBKEY_OPTIONS_BUILT
++	if (ses.authstate.pubkey_options
++		&& ses.authstate.pubkey_options->info_env) {
++		addnewvar("SSH_PUBKEYINFO", ses.authstate.pubkey_options->info_env);
++	}
++#endif
++
++	/* change directory */
++	if (chdir(ses.authstate.pw_dir) < 0) {
++		int e = errno;
++		if (chdir("/") < 0) {
++			dropbear_exit("chdir(\"/\") failed");
++		}
++		fprintf(stderr, "Failed chdir '%s': %s\n", ses.authstate.pw_dir, strerror(e));
++	}
++
++
++#if DROPBEAR_X11FWD
++	/* set up X11 forwarding if enabled */
++	x11setauth(chansess);
++#endif
++#if DROPBEAR_SVR_AGENTFWD
++	/* set up agent env variable */
++	svr_agentset(chansess);
++#endif
++
++	usershell = m_strdup(get_user_shell());
++	run_shell_command(chansess->cmd, ses.maxfd, usershell);
++
++	/* only reached on error */
++	dropbear_exit("Child failed");
++}
++
++/* Set up the general chansession environment, in particular child-exit
++ * handling */
++void svr_chansessinitialise() {
++
++	struct sigaction sa_chld;
++
++	/* single child process intially */
++	svr_ses.childpids = (struct ChildPid*)m_malloc(sizeof(struct ChildPid));
++	svr_ses.childpids[0].pid = -1; /* unused */
++	svr_ses.childpids[0].chansess = NULL;
++	svr_ses.childpidsize = 1;
++	svr_ses.lastexit.exitpid = -1; /* Nothing has exited yet */
++	sa_chld.sa_handler = sesssigchild_handler;
++	sa_chld.sa_flags = SA_NOCLDSTOP;
++	sigemptyset(&sa_chld.sa_mask);
++	if (sigaction(SIGCHLD, &sa_chld, NULL) < 0) {
++		dropbear_exit("signal() error");
++	}
++	
++}
++
++/* add a new environment variable, allocating space for the entry */
++void addnewvar(const char* param, const char* var) {
++
++	char* newvar = NULL;
++	int plen, vlen;
++
++	plen = strlen(param);
++	vlen = strlen(var);
++
++	newvar = m_malloc(plen + vlen + 2); /* 2 is for '=' and '\0' */
++	memcpy(newvar, param, plen);
++	newvar[plen] = '=';
++	memcpy(&newvar[plen+1], var, vlen);
++	newvar[plen+vlen+1] = '\0';
++	/* newvar is leaked here, but that's part of putenv()'s semantics */
++	if (putenv(newvar) < 0) {
++		dropbear_exit("environ error");
++	}
++}
+diff -uN dropbear-2026.94/src/svr-main.c dropbear/src/svr-main.c
+--- dropbear-2026.94/src/svr-main.c	2026-07-23 07:00:00.000000000 -0400
++++ dropbear/src/svr-main.c	2026-07-23 07:00:00.000000000 -0400
 @@ -30,6 +30,7 @@
  #include "runopts.h"
  #include "dbrandom.h"
@@ -525,7 +4293,7 @@ diff -uN dropbear-2024.86/src/svr-main.c dropbear/src/svr-main.c
  #if defined(DBMULTI_dropbear) || !DROPBEAR_MULTI
  #if defined(DBMULTI_dropbear) && DROPBEAR_MULTI
  int dropbear_main(int argc, char ** argv, const char* multipath)
-@@ -203,6 +208,13 @@
+@@ -208,6 +213,13 @@
  		fprintf(pidfile, "%d\n", getpid());
  		fclose(pidfile);
  	}
@@ -539,7 +4307,7 @@ diff -uN dropbear-2024.86/src/svr-main.c dropbear/src/svr-main.c
  
  	/* incoming connection select loop */
  	for(;;) {
-@@ -400,6 +412,58 @@
+@@ -410,6 +422,58 @@
  }
  #endif /* NON_INETD_MODE */
  
@@ -598,9 +4366,535 @@ diff -uN dropbear-2024.86/src/svr-main.c dropbear/src/svr-main.c
  
  /* catch + reap zombie children */
  static void sigchld_handler(int UNUSED(unused)) {
-diff -uN dropbear-2024.86/src/svr-runopts.c dropbear/src/svr-runopts.c
---- dropbear-2024.86/src/svr-runopts.c	2024-10-22 10:30:00.000000000 -0400
-+++ dropbear/src/svr-runopts.c	2024-10-22 10:30:00.000000000 -0400
+diff -uN dropbear-2026.94/src/svr-main.c.orig dropbear/src/svr-main.c.orig
+--- dropbear-2026.94/src/svr-main.c.orig	1969-12-31 19:00:00.000000000 -0500
++++ dropbear/src/svr-main.c.orig	2026-07-23 07:00:00.000000000 -0400
+@@ -0,0 +1,522 @@
++/*
++ * Dropbear - a SSH2 server
++ * 
++ * Copyright (c) 2002-2006 Matt Johnston
++ * All rights reserved.
++ * 
++ * Permission is hereby granted, free of charge, to any person obtaining a copy
++ * of this software and associated documentation files (the "Software"), to deal
++ * in the Software without restriction, including without limitation the rights
++ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++ * copies of the Software, and to permit persons to whom the Software is
++ * furnished to do so, subject to the following conditions:
++ * 
++ * The above copyright notice and this permission notice shall be included in
++ * all copies or substantial portions of the Software.
++ * 
++ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++ * SOFTWARE. */
++
++#include "includes.h"
++#include "dbutil.h"
++#include "session.h"
++#include "buffer.h"
++#include "signkey.h"
++#include "runopts.h"
++#include "dbrandom.h"
++#include "crypto_desc.h"
++
++static size_t listensockets(int *sock, size_t sockcount, int *maxfd);
++static void sigchld_handler(int dummy);
++static void sigsegv_handler(int);
++static void sigintterm_handler(int fish);
++static void main_inetd(void);
++static void main_noinetd(int argc, char ** argv, const char* multipath);
++static void commonsetup(void);
++
++#if defined(DBMULTI_dropbear) || !DROPBEAR_MULTI
++#if defined(DBMULTI_dropbear) && DROPBEAR_MULTI
++int dropbear_main(int argc, char ** argv, const char* multipath)
++#else
++int main(int argc, char ** argv)
++#endif
++{
++#if !DROPBEAR_MULTI
++	const char* multipath = NULL;
++#endif
++
++	_dropbear_exit = svr_dropbear_exit;
++	_dropbear_log = svr_dropbear_log;
++
++	disallow_core();
++
++	if (argc < 1) {
++		dropbear_exit("Bad argc");
++	}
++
++	/* get commandline options */
++	svr_getopts(argc, argv);
++
++#if INETD_MODE
++	/* service program mode */
++	if (svr_opts.inetdmode) {
++		main_inetd();
++		/* notreached */
++	}
++#endif
++
++#if DROPBEAR_DO_REEXEC
++	if (svr_opts.reexec_childpipe >= 0) {
++#ifdef PR_SET_NAME
++		/* Fix the "Name:" in /proc/pid/status, otherwise it's
++		a FD number from fexecve.
++		Failure doesn't really matter, it's mostly aesthetic */
++		prctl(PR_SET_NAME, basename(argv[0]), 0, 0);
++#endif
++		main_inetd();
++		/* notreached */
++	}
++#endif
++
++#if NON_INETD_MODE
++	main_noinetd(argc, argv, multipath);
++	/* notreached */
++#endif
++
++	dropbear_exit("Compiled without normal mode, can't run without -i\n");
++	return -1;
++}
++#endif
++
++#if INETD_MODE || DROPBEAR_DO_REEXEC
++static void main_inetd() {
++	char *host, *port = NULL;
++
++	/* Set up handlers, syslog */
++	commonsetup();
++
++	seedrandom();
++
++	if (svr_opts.reexec_childpipe < 0) {
++		/* In case our inetd was lax in logging source addresses */
++		get_socket_address(0, NULL, NULL, &host, &port, 0);
++			if (strchr(host, ':') != NULL) {
++				dropbear_log(LOG_INFO, "Child connection from [%s]:%s", host, port);
++			} else {
++				dropbear_log(LOG_INFO, "Child connection from %s:%s", host, port);
++			}
++
++		m_free(host);
++		m_free(port);
++
++		/* Don't check the return value - it may just fail since inetd has
++		 * already done setsid() after forking (xinetd on Darwin appears to do
++		 * this */
++		setsid();
++	}
++
++	/* -1 for childpipe in the inetd case is discarded */
++	svr_session(0, svr_opts.reexec_childpipe);
++
++	/* notreached */
++}
++#endif /* INETD_MODE */
++
++#if NON_INETD_MODE
++static void main_noinetd(int argc, char ** argv, const char* multipath) {
++	fd_set fds;
++	unsigned int i, j;
++	int val;
++	int maxsock = -1;
++	int listensocks[MAX_LISTEN_ADDR];
++	size_t listensockcount = 0;
++	FILE *pidfile = NULL;
++	int execfd = -1;
++
++	int childpipes[MAX_UNAUTH_CLIENTS];
++	char * preauth_addrs[MAX_UNAUTH_CLIENTS];
++
++	int childsock;
++	int childpipe[2];
++
++	(void)argc;
++	(void)argv;
++	(void)multipath;
++
++	/* Note: commonsetup() must happen before we daemon()ise. Otherwise
++	   daemon() will chdir("/"), and we won't be able to find local-dir
++	   hostkeys. */
++	commonsetup();
++
++	/* sockets to identify pre-authenticated clients */
++	for (i = 0; i < MAX_UNAUTH_CLIENTS; i++) {
++		childpipes[i] = -1;
++	}
++	memset(preauth_addrs, 0x0, sizeof(preauth_addrs));
++
++	/* Set up the listening sockets */
++	listensockcount = listensockets(listensocks, MAX_LISTEN_ADDR, &maxsock);
++	if (listensockcount == 0)
++	{
++		dropbear_exit("No listening ports available.");
++	}
++
++	for (i = 0; i < listensockcount; i++) {
++		dropbear_fd_set(listensocks[i], &fds);
++	}
++
++#if DROPBEAR_DO_REEXEC
++	if (multipath) {
++		execfd = open(multipath, O_CLOEXEC|O_RDONLY);
++	} else {
++		execfd = open(argv[0], O_CLOEXEC|O_RDONLY);
++	}
++	if (execfd < 0) {
++		/* Just fallback to straight fork */
++		TRACE(("Couldn't open own binary %s, disabling re-exec: %s", argv[0], strerror(errno)))
++	}
++#endif
++
++	/* fork */
++	if (svr_opts.forkbg) {
++		int closefds = 0;
++#if !DEBUG_TRACE
++		if (!opts.usingsyslog) {
++			closefds = 1;
++		}
++#endif
++		if (daemon(0, closefds) < 0) {
++			dropbear_exit("Failed to daemonize: %s", strerror(errno));
++		}
++	}
++
++	/* should be done after syslog is working */
++	if (svr_opts.forkbg) {
++		dropbear_log(LOG_INFO, "Running in background");
++	} else {
++		dropbear_log(LOG_INFO, "Not backgrounding");
++	}
++
++	/* create a PID file so that we can be killed easily */
++	pidfile = fopen(svr_opts.pidfile, "w");
++	if (pidfile) {
++		fprintf(pidfile, "%d\n", getpid());
++		fclose(pidfile);
++	}
++
++	/* incoming connection select loop */
++	for(;;) {
++
++		DROPBEAR_FD_ZERO(&fds);
++
++		/* listening sockets */
++		for (i = 0; i < listensockcount; i++) {
++			dropbear_fd_set(listensocks[i], &fds);
++		}
++
++		/* pre-authentication clients */
++		for (i = 0; i < MAX_UNAUTH_CLIENTS; i++) {
++			if (childpipes[i] >= 0) {
++				dropbear_fd_set(childpipes[i], &fds);
++				maxsock = MAX(maxsock, childpipes[i]);
++			}
++		}
++
++		val = select(maxsock+1, &fds, NULL, NULL, NULL);
++
++		if (ses.exitflag) {
++			unlink(svr_opts.pidfile);
++			dropbear_close("Terminated by signal");
++		}
++
++		if (val == 0) {
++			/* timeout reached - shouldn't happen. eh */
++			continue;
++		}
++
++		if (val < 0) {
++			if (errno == EINTR) {
++				continue;
++			}
++			dropbear_exit("Listening socket error");
++		}
++
++		/* close fds which have been authed or closed - svr-auth.c handles
++		 * closing the auth sockets on success */
++		for (i = 0; i < MAX_UNAUTH_CLIENTS; i++) {
++			if (childpipes[i] >= 0 && FD_ISSET(childpipes[i], &fds)) {
++				m_close(childpipes[i]);
++				childpipes[i] = -1;
++				m_free(preauth_addrs[i]);
++			}
++		}
++
++		/* handle each socket which has something to say */
++		for (i = 0; i < listensockcount; i++) {
++			size_t num_unauthed_for_addr = 0;
++			size_t num_unauthed_total = 0;
++			char *remote_host = NULL, *remote_port = NULL;
++			pid_t fork_ret = 0;
++			size_t conn_idx = 0;
++			struct sockaddr_storage remoteaddr;
++			socklen_t remoteaddrlen;
++
++			if (!FD_ISSET(listensocks[i], &fds)) 
++				continue;
++
++			remoteaddrlen = sizeof(remoteaddr);
++			childsock = accept(listensocks[i], 
++					(struct sockaddr*)&remoteaddr, &remoteaddrlen);
++
++			if (childsock < 0) {
++				/* accept failed */
++				continue;
++			}
++
++			/* Limit the number of unauthenticated connections per IP */
++			getaddrstring(&remoteaddr, &remote_host, NULL, 0);
++
++			num_unauthed_for_addr = 0;
++			num_unauthed_total = 0;
++			for (j = 0; j < MAX_UNAUTH_CLIENTS; j++) {
++				if (childpipes[j] >= 0) {
++					num_unauthed_total++;
++					if (strcmp(remote_host, preauth_addrs[j]) == 0) {
++						num_unauthed_for_addr++;
++					}
++				} else {
++					/* a free slot */
++					conn_idx = j;
++				}
++			}
++
++			if (num_unauthed_total >= MAX_UNAUTH_CLIENTS
++					|| num_unauthed_for_addr >= MAX_UNAUTH_PER_IP) {
++				goto out;
++			}
++
++			seedrandom();
++
++			if (pipe(childpipe) < 0) {
++				TRACE(("error creating child pipe"))
++				goto out;
++			}
++
++#if DEBUG_NOFORK
++			fork_ret = 0;
++#else
++			fork_ret = fork();
++#endif
++			if (fork_ret < 0) {
++				dropbear_log(LOG_WARNING, "Error forking: %s", strerror(errno));
++				goto out;
++			}
++
++			addrandom((void*)&fork_ret, sizeof(fork_ret));
++
++			if (fork_ret > 0) {
++
++				/* parent */
++				childpipes[conn_idx] = childpipe[0];
++				m_close(childpipe[1]);
++				preauth_addrs[conn_idx] = remote_host;
++				remote_host = NULL;
++
++			} else {
++
++				/* child */
++				getaddrstring(&remoteaddr, NULL, &remote_port, 0);
++				if (strchr(remote_host, ':') != NULL) {
++					dropbear_log(LOG_INFO, "Child connection from [%s]:%s", remote_host, remote_port);
++				} else {
++					dropbear_log(LOG_INFO, "Child connection from %s:%s", remote_host, remote_port);
++				}
++
++				m_free(remote_host);
++				m_free(remote_port);
++
++#if !DEBUG_NOFORK
++				if (setsid() < 0) {
++					dropbear_exit("setsid: %s", strerror(errno));
++				}
++#endif
++
++				/* make sure we close sockets */
++				for (j = 0; j < listensockcount; j++) {
++					m_close(listensocks[j]);
++				}
++
++				m_close(childpipe[0]);
++
++				if (execfd >= 0) {
++#if DROPBEAR_DO_REEXEC
++					/* Add "-2 childpipe[1]" to the args and re-execute ourself. */
++					char **new_argv = m_malloc(sizeof(char*) * (argc+4));
++					char buf[10];
++					int pos0 = 0, new_argc = argc+2;
++
++					/* We need to specially handle "dropbearmulti dropbear". */
++					if (multipath) {
++						new_argv[0] = (char*)multipath;
++						pos0 = 1;
++						new_argc++;
++					}
++
++					memcpy(&new_argv[pos0], argv, sizeof(char*) * argc);
++					new_argv[new_argc-2] = "-2";
++					snprintf(buf, sizeof(buf), "%d", childpipe[1]);
++					new_argv[new_argc-1] = buf;
++					new_argv[new_argc] = NULL;
++
++					if ((dup2(childsock, STDIN_FILENO) < 0)) {
++						dropbear_exit("dup2 failed: %s", strerror(errno));
++					}
++					if (fcntl(childsock, F_SETFD, FD_CLOEXEC) < 0) {
++						TRACE(("cloexec for childsock %d failed: %s", childsock, strerror(errno)))
++					}
++					/* Re-execute ourself */
++					fexecve(execfd, new_argv, environ);
++					/* Not reached on success */
++
++					/* Fall back on plain fork otherwise.
++					 * To be removed in future once re-exec has been well tested */
++					dropbear_log(LOG_WARNING, "fexecve failed, disabling re-exec: %s", strerror(errno));
++					m_close(STDIN_FILENO);
++					m_free(new_argv);
++#endif /* DROPBEAR_DO_REEXEC */
++				}
++
++				/* start the session */
++				svr_session(childsock, childpipe[1]);
++				/* don't return */
++				dropbear_assert(0);
++			}
++
++out:
++			/* This section is important for the parent too */
++			m_close(childsock);
++			if (remote_host) {
++				m_free(remote_host);
++			}
++		}
++	} /* for(;;) loop */
++
++	/* don't reach here */
++}
++#endif /* NON_INETD_MODE */
++
++
++/* catch + reap zombie children */
++static void sigchld_handler(int UNUSED(unused)) {
++	struct sigaction sa_chld;
++
++	const int saved_errno = errno;
++
++	while(waitpid(-1, NULL, WNOHANG) > 0) {}
++
++	sa_chld.sa_handler = sigchld_handler;
++	sa_chld.sa_flags = SA_NOCLDSTOP;
++	sigemptyset(&sa_chld.sa_mask);
++	if (sigaction(SIGCHLD, &sa_chld, NULL) < 0) {
++		dropbear_exit("signal() error");
++	}
++	errno = saved_errno;
++}
++
++/* catch any segvs */
++static void sigsegv_handler(int UNUSED(unused)) {
++	int i;
++	const char *msg = "Aiee, segfault! You should probably report "
++			"this as a bug to the developer\n";
++	i = write(STDERR_FILENO, msg, strlen(msg));
++	/* ignore short writes */
++	(void)i;
++	_exit(EXIT_FAILURE);
++}
++
++/* catch ctrl-c or sigterm */
++static void sigintterm_handler(int UNUSED(unused)) {
++
++	ses.exitflag = 1;
++}
++
++/* Things used by inetd and non-inetd modes */
++static void commonsetup() {
++
++	struct sigaction sa_chld;
++#ifndef DISABLE_SYSLOG
++	if (opts.usingsyslog) {
++		startsyslog(PROGNAME);
++	}
++#endif
++
++	/* set up cleanup handler */
++	if (signal(SIGINT, sigintterm_handler) == SIG_ERR || 
++#ifndef DEBUG_VALGRIND
++		signal(SIGTERM, sigintterm_handler) == SIG_ERR ||
++#endif
++		signal(SIGPIPE, SIG_IGN) == SIG_ERR) {
++		dropbear_exit("signal() error");
++	}
++
++	/* catch and reap zombie children */
++	sa_chld.sa_handler = sigchld_handler;
++	sa_chld.sa_flags = SA_NOCLDSTOP;
++	sigemptyset(&sa_chld.sa_mask);
++	if (sigaction(SIGCHLD, &sa_chld, NULL) < 0) {
++		dropbear_exit("signal() error");
++	}
++	if (signal(SIGSEGV, sigsegv_handler) == SIG_ERR) {
++		dropbear_exit("signal() error");
++	}
++
++	crypto_init();
++
++	/* Now we can setup the hostkeys - needs to be after logging is on,
++	 * otherwise we might end up blatting error messages to the socket */
++	load_all_hostkeys();
++}
++
++/* Set up listening sockets for all the requested ports */
++static size_t listensockets(int *socks, size_t sockcount, int *maxfd) {
++
++	unsigned int i, n;
++	char* errstring = NULL;
++	size_t sockpos = 0;
++	int nsock;
++
++	TRACE(("listensockets: %d to try", svr_opts.portcount))
++
++	for (i = 0; i < svr_opts.portcount; i++) {
++
++		TRACE(("listening on '%s:%s'", svr_opts.addresses[i], svr_opts.ports[i]))
++
++		nsock = dropbear_listen(svr_opts.addresses[i], svr_opts.ports[i], &socks[sockpos], 
++				sockcount - sockpos,
++				&errstring, maxfd, svr_opts.interface);
++
++		if (nsock < 0) {
++			dropbear_log(LOG_WARNING, "Failed listening on '%s': %s", 
++							svr_opts.ports[i], errstring);
++			m_free(errstring);
++			continue;
++		}
++
++		for (n = 0; n < (unsigned int)nsock; n++) {
++			int sock = socks[sockpos + n];
++			set_sock_priority(sock, DROPBEAR_PRIO_LOWDELAY);
++#if DROPBEAR_SERVER_TCP_FAST_OPEN
++			set_listen_fast_open(sock);
++#endif
++		}
++
++		sockpos += nsock;
++
++	}
++	return sockpos;
++}
+diff -uN dropbear-2026.94/src/svr-runopts.c dropbear/src/svr-runopts.c
+--- dropbear-2026.94/src/svr-runopts.c	2026-07-23 07:00:00.000000000 -0400
++++ dropbear/src/svr-runopts.c	2026-07-23 07:00:00.000000000 -0400
 @@ -29,6 +29,7 @@
  #include "dbutil.h"
  #include "algo.h"
@@ -609,7 +4903,7 @@ diff -uN dropbear-2024.86/src/svr-runopts.c dropbear/src/svr-runopts.c
  
  #include <grp.h>
  
-@@ -589,6 +590,12 @@
+@@ -662,6 +663,12 @@
  		loadhostkey(hostkey_file, 1);
  		m_free(hostkey_file);
  	}
@@ -622,7 +4916,7 @@ diff -uN dropbear-2024.86/src/svr-runopts.c dropbear/src/svr-runopts.c
  
  	/* Only load default host keys if a host key is not specified by the user */
  	if (svr_opts.num_hostkey_files == 0) {
-@@ -606,6 +613,11 @@
+@@ -679,6 +686,11 @@
  #if DROPBEAR_ED25519
  		loadhostkey(ED25519_PRIV_FILENAME, 0);
  #endif
@@ -634,7 +4928,7 @@ diff -uN dropbear-2024.86/src/svr-runopts.c dropbear/src/svr-runopts.c
  	}
  
  #if DROPBEAR_RSA
-@@ -718,3 +730,17 @@
+@@ -791,3 +803,17 @@
  	buf_setpos(svr_opts.banner, 0);
  
  }
@@ -652,9 +4946,806 @@ diff -uN dropbear-2024.86/src/svr-runopts.c dropbear/src/svr-runopts.c
 +}
 +
 +#endif
-diff -uN dropbear-2024.86/src/svr-session.c dropbear/src/svr-session.c
---- dropbear-2024.86/src/svr-session.c	2024-10-22 10:30:00.000000000 -0400
-+++ dropbear/src/svr-session.c	2024-10-22 10:30:00.000000000 -0400
+diff -uN dropbear-2026.94/src/svr-runopts.c.orig dropbear/src/svr-runopts.c.orig
+--- dropbear-2026.94/src/svr-runopts.c.orig	1969-12-31 19:00:00.000000000 -0500
++++ dropbear/src/svr-runopts.c.orig	2026-07-23 07:00:00.000000000 -0400
+@@ -0,0 +1,793 @@
++/*
++ * Dropbear - a SSH2 server
++ * 
++ * Copyright (c) 2002,2003 Matt Johnston
++ * All rights reserved.
++ * 
++ * Permission is hereby granted, free of charge, to any person obtaining a copy
++ * of this software and associated documentation files (the "Software"), to deal
++ * in the Software without restriction, including without limitation the rights
++ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++ * copies of the Software, and to permit persons to whom the Software is
++ * furnished to do so, subject to the following conditions:
++ * 
++ * The above copyright notice and this permission notice shall be included in
++ * all copies or substantial portions of the Software.
++ * 
++ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++ * SOFTWARE. */
++
++#include "includes.h"
++#include "runopts.h"
++#include "signkey.h"
++#include "buffer.h"
++#include "dbutil.h"
++#include "algo.h"
++#include "ecdsa.h"
++
++#include <grp.h>
++
++svr_runopts svr_opts; /* GLOBAL */
++
++static void printhelp(const char * progname);
++static void addportandaddress(const char* spec);
++static void loadhostkey(const char *keyfile, int fatal_duplicate);
++static void addhostkey(const char *keyfile);
++static void load_banner(void);
++
++static void printhelp(const char * progname) {
++
++	fprintf(stderr, "Dropbear server v%s https://matt.ucc.asn.au/dropbear/dropbear.html\n"
++					"Usage: %s [options]\n"
++					"-b bannerfile	Display the contents of bannerfile"
++					" before user login\n"
++					"		(default: none)\n"
++					"-r keyfile      Specify hostkeys (repeatable)\n"
++					"		defaults: \n"
++#if DROPBEAR_DSS
++					"		- dss %s\n"
++#endif
++#if DROPBEAR_RSA
++					"		- rsa %s\n"
++#endif
++#if DROPBEAR_ECDSA
++					"		- ecdsa %s\n"
++#endif
++#if DROPBEAR_ED25519
++					"		- ed25519 %s\n"
++#endif
++#if DROPBEAR_SVR_PUBKEY_AUTH
++					"-D		Directory containing authorized_keys file\n"
++#endif
++#if DROPBEAR_DELAY_HOSTKEY
++					"-R		Create hostkeys as required\n" 
++#endif
++					"-F		Don't fork into background\n"
++					"-e		Pass on server process environment to child process\n"
++#ifdef DISABLE_SYSLOG
++					"(Syslog support not compiled in, using stderr)\n"
++#else
++					"-E		Log to stderr rather than syslog\n"
++#endif
++#if DO_MOTD
++					"-m		Don't display the motd on login\n"
++#endif
++					"-w		Disallow root logins\n"
++#ifdef HAVE_GETGROUPLIST
++					"-G		Restrict logins to members of specified group\n"
++#endif
++#if DROPBEAR_SVR_PASSWORD_AUTH || DROPBEAR_SVR_PAM_AUTH
++					"-s		Disable password logins\n"
++					"-g		Disable password logins for root\n"
++					"-B		Allow blank password logins\n"
++					"-t		Enable two-factor authentication (both password and public key required)\n"
++#endif
++					"-T		Maximum authentication tries (default %d)\n"
++#if DROPBEAR_SVR_LOCALANYFWD
++					"-j		Disable local port/stream forwarding\n"
++#endif
++#if DROPBEAR_SVR_REMOTEANYFWD
++					"-k		Disable remote port/stream forwarding\n"
++#endif
++#if DROPBEAR_SVR_REMOTETCPFWD
++					"-a		Allow connections to forwarded ports from any host\n"
++#endif
++					"-c command	Force executed command\n"
++					"-p [address:]port\n"
++					"		Listen on specified tcp port (and optionally address),\n"
++					"		up to %d can be specified\n"
++					"		(default port is %s if none specified)\n"
++					"-P PidFile	Create pid file PidFile\n"
++					"		(default %s)\n"
++#ifdef SO_BINDTODEVICE
++					"-l <interface>\n"
++					"		interface to bind on\n"
++#endif
++#if INETD_MODE
++					"-i		Start for inetd\n"
++#endif
++					"-W <receive_window_buffer> (default %d, larger may be faster, max 10MB)\n"
++					"-K <keepalive>  (0 is never, default %d, in seconds)\n"
++					"-I <idle_timeout>  (0 is never, default %d, in seconds)\n"
++					"-M <max_duration>  (0 is off, default %d, in seconds)\n"
++					"-z    disable QoS\n"
++#if DROPBEAR_PLUGIN
++                                        "-A <authplugin>[,<options>]\n"
++                                        "               Enable external public key auth through <authplugin>\n"
++#endif
++					"-Q    <algo>   Print supported algorithms, or -Q help\n"
++					"-V    Version\n"
++#if DEBUG_TRACE
++					"-v    verbose (repeat for more verbose)\n"
++#endif
++					,DROPBEAR_VERSION, progname,
++#if DROPBEAR_DSS
++					DSS_PRIV_FILENAME,
++#endif
++#if DROPBEAR_RSA
++					RSA_PRIV_FILENAME,
++#endif
++#if DROPBEAR_ECDSA
++					ECDSA_PRIV_FILENAME,
++#endif
++#if DROPBEAR_ED25519
++					ED25519_PRIV_FILENAME,
++#endif
++					MAX_AUTH_TRIES,
++					DROPBEAR_MAX_PORTS, DROPBEAR_DEFPORT, DROPBEAR_PIDFILE,
++					DEFAULT_RECV_WINDOW, DEFAULT_KEEPALIVE, DEFAULT_IDLE_TIMEOUT,
++					DEFAULT_MAX_DURATION);
++}
++
++void svr_getopts(int argc, char ** argv) {
++
++	unsigned int i, j;
++	char ** next = NULL;
++	int nextisport = 0;
++	char* recv_window_arg = NULL;
++	char* keepalive_arg = NULL;
++	char* idle_timeout_arg = NULL;
++	char* max_duration_arg = NULL;
++	char* maxauthtries_arg = NULL;
++	char* reexec_fd_arg = NULL;
++	char* keyfile = NULL;
++	char *algo_print_arg = NULL;
++	char c;
++#if DROPBEAR_PLUGIN
++        char* pubkey_plugin = NULL;
++#endif
++
++
++	/* see printhelp() for options */
++	svr_opts.bannerfile = NULL;
++	svr_opts.banner = NULL;
++	svr_opts.forced_command = NULL;
++	svr_opts.forkbg = 1;
++	svr_opts.norootlogin = 0;
++#ifdef HAVE_GETGROUPLIST
++	svr_opts.restrict_group = NULL;
++	svr_opts.restrict_group_gid = 0;
++#endif
++	svr_opts.noauthpass = 0;
++	svr_opts.norootpass = 0;
++	svr_opts.allowblankpass = 0;
++	svr_opts.multiauthmethod = 0;
++	svr_opts.maxauthtries = MAX_AUTH_TRIES;
++	svr_opts.inetdmode = 0;
++	svr_opts.portcount = 0;
++	svr_opts.hostkey = NULL;
++	svr_opts.delay_hostkey = 0;
++	svr_opts.pidfile = expand_homedir_path(DROPBEAR_PIDFILE);
++	svr_opts.authorized_keys_dir = "~/.ssh";
++#if DROPBEAR_SVR_LOCALANYFWD
++	svr_opts.nolocaltcp = 0;
++#endif
++#if DROPBEAR_SVR_REMOTEANYFWD
++	svr_opts.noremotefwd = 0;
++#endif
++#if DROPBEAR_PLUGIN
++        svr_opts.pubkey_plugin = NULL;
++        svr_opts.pubkey_plugin_options = NULL;
++#endif
++	svr_opts.pass_on_env = 0;
++	svr_opts.reexec_childpipe = -1;
++
++#ifndef DISABLE_ZLIB
++	opts.compression = 1;
++#endif 
++
++	/* not yet
++	opts.ipv4 = 1;
++	opts.ipv6 = 1;
++	*/
++#if DO_MOTD
++	svr_opts.domotd = 1;
++#endif
++#ifndef DISABLE_SYSLOG
++	opts.usingsyslog = 1;
++#endif
++	opts.recv_window = DEFAULT_RECV_WINDOW;
++	opts.keepalive_secs = DEFAULT_KEEPALIVE;
++	opts.idle_timeout_secs = DEFAULT_IDLE_TIMEOUT;
++	opts.max_duration_secs = DEFAULT_MAX_DURATION;
++
++#if DROPBEAR_SVR_REMOTETCPFWD
++	opts.listen_fwd_all = 0;
++#endif
++	opts.disable_ip_tos = 0;
++
++	for (i = 1; i < (unsigned int)argc; i++) {
++		if (argv[i][0] != '-' || argv[i][1] == '\0')
++			dropbear_exit("Invalid argument: %s", argv[i]);
++
++		for (j = 1; (c = argv[i][j]) != '\0' && !next && !nextisport; j++) {
++			switch (c) {
++				case 'b':
++					next = &svr_opts.bannerfile;
++					break;
++				case 'c':
++					next = &svr_opts.forced_command;
++					break;
++				case 'd':
++				case 'r':
++					next = &keyfile;
++					break;
++#if DROPBEAR_SVR_PUBKEY_AUTH
++				case 'D':
++					next = &svr_opts.authorized_keys_dir;
++					break;
++#endif
++				case 'R':
++					svr_opts.delay_hostkey = 1;
++					break;
++				case 'F':
++					svr_opts.forkbg = 0;
++					break;
++#ifndef DISABLE_SYSLOG
++				case 'E':
++					opts.usingsyslog = 0;
++					break;
++#endif
++				case 'e':
++					svr_opts.pass_on_env = 1;
++					break;
++
++#if DROPBEAR_SVR_LOCALANYFWD
++				case 'j':
++					svr_opts.nolocaltcp = 1;
++					break;
++#else
++				case 'j':
++					/* Ignore the flag */
++					break;
++#endif
++#if DROPBEAR_SVR_REMOTEANYFWD
++				case 'k':
++					svr_opts.noremotefwd = 1;
++					break;
++#else
++				case 'k':
++					/* Ignore the flag */
++					break;
++#endif
++#if DROPBEAR_SVR_REMOTETCPFWD
++				case 'a':
++					opts.listen_fwd_all = 1;
++					break;
++#endif
++#if INETD_MODE
++				case 'i':
++					svr_opts.inetdmode = 1;
++					break;
++#endif
++#if DROPBEAR_DO_REEXEC && NON_INETD_MODE
++				/* For internal use by re-exec */
++				case '2':
++					next = &reexec_fd_arg;
++					break;
++#endif
++				case 'p':
++					nextisport = 1;
++					break;
++				case 'P':
++					next = &svr_opts.pidfile;
++					break;
++#ifdef SO_BINDTODEVICE
++				case 'l':
++					next = &svr_opts.interface;
++					break;
++#endif
++#if DO_MOTD
++				/* motd is displayed by default, -m turns it off */
++				case 'm':
++					svr_opts.domotd = 0;
++					break;
++#else
++				case 'm':
++					break;
++#endif
++				case 'w':
++					svr_opts.norootlogin = 1;
++					break;
++#ifdef HAVE_GETGROUPLIST
++				case 'G':
++					next = &svr_opts.restrict_group;
++					break;
++#endif
++				case 'W':
++					next = &recv_window_arg;
++					break;
++				case 'K':
++					next = &keepalive_arg;
++					break;
++				case 'I':
++					next = &idle_timeout_arg;
++					break;
++				case 'M':
++					next = &max_duration_arg;
++					break;
++				case 'T':
++					next = &maxauthtries_arg;
++					break;
++#if DROPBEAR_SVR_PASSWORD_AUTH || DROPBEAR_SVR_PAM_AUTH
++				case 's':
++					svr_opts.noauthpass = 1;
++					break;
++				case 'g':
++					svr_opts.norootpass = 1;
++					break;
++				case 'B':
++					svr_opts.allowblankpass = 1;
++					break;
++				case 't':
++					svr_opts.multiauthmethod = 1;
++					break;
++#else
++				case 's':
++				case 'g':
++					break;
++#endif
++				case 'Q':
++					next = &algo_print_arg;
++					break;
++				case 'h':
++					printhelp(argv[0]);
++					exit(EXIT_SUCCESS);
++					break;
++				case 'u':
++					/* backwards compatibility with old urandom option */
++					break;
++#if DROPBEAR_PLUGIN
++                                case 'A':
++                                        next = &pubkey_plugin;
++                                        break;
++#endif
++#if DEBUG_TRACE
++				case 'v':
++					debug_trace++;
++					break;
++#endif
++				case 'V':
++					print_version();
++					exit(EXIT_SUCCESS);
++					break;
++				case 'z':
++					opts.disable_ip_tos = 1;
++					break;
++				default:
++					fprintf(stderr, "Invalid option -%c\n", c);
++					printhelp(argv[0]);
++					exit(EXIT_FAILURE);
++					break;
++			}
++		}
++
++		if (!next && !nextisport)
++			continue;
++
++		if (c == '\0') {
++			i++;
++			j = 0;
++			if (!argv[i]) {
++				dropbear_exit("Missing argument");
++			}
++		}
++
++		if (nextisport) {
++			addportandaddress(&argv[i][j]);
++			nextisport = 0;
++		} else if (next) {
++			*next = &argv[i][j];
++			if (*next == NULL) {
++				dropbear_exit("Invalid null argument");
++			}
++			next = NULL;
++
++			if (keyfile) {
++				addhostkey(keyfile);
++				keyfile = NULL;
++			}
++		}
++	}
++
++	/* Set up listening ports */
++	if (svr_opts.portcount == 0) {
++		svr_opts.ports[0] = m_strdup(DROPBEAR_DEFPORT);
++		svr_opts.addresses[0] = m_strdup(DROPBEAR_DEFADDRESS);
++		svr_opts.portcount = 1;
++	}
++
++	if (svr_opts.bannerfile) {
++		load_banner();
++	}
++
++#ifdef HAVE_GETGROUPLIST
++	if (svr_opts.restrict_group) {
++		struct group *restrictedgroup = getgrnam(svr_opts.restrict_group);
++
++		if (restrictedgroup){
++			svr_opts.restrict_group_gid = restrictedgroup->gr_gid;
++		} else {
++			dropbear_exit("Cannot restrict logins to group '%s' as the group does not exist", svr_opts.restrict_group);
++		}
++	}
++#endif
++
++	if (recv_window_arg) {
++		parse_recv_window(recv_window_arg);
++	}
++
++	if (maxauthtries_arg) {
++		unsigned int val = 0;
++		if (m_str_to_uint(maxauthtries_arg, &val) == DROPBEAR_FAILURE) {
++			dropbear_exit("Bad maxauthtries '%s'", maxauthtries_arg);
++		}
++		svr_opts.maxauthtries = val;
++	}
++
++
++	if (keepalive_arg) {
++		unsigned int val;
++		if (m_str_to_uint(keepalive_arg, &val) == DROPBEAR_FAILURE) {
++			dropbear_exit("Bad keepalive '%s'", keepalive_arg);
++		}
++		opts.keepalive_secs = val;
++	}
++
++	if (idle_timeout_arg) {
++		unsigned int val;
++		if (m_str_to_uint(idle_timeout_arg, &val) == DROPBEAR_FAILURE) {
++			dropbear_exit("Bad idle_timeout '%s'", idle_timeout_arg);
++		}
++		opts.idle_timeout_secs = val;
++	}
++
++	if (max_duration_arg) {
++		unsigned int val;
++		if (m_str_to_uint(max_duration_arg, &val) == DROPBEAR_FAILURE) {
++			dropbear_exit("Bad max_duration '%s'", max_duration_arg);
++		}
++		opts.max_duration_secs = val;
++	}
++
++	if (svr_opts.forced_command) {
++		dropbear_log(LOG_INFO, "Forced command set to '%s'", svr_opts.forced_command);
++	}
++
++	if (svr_opts.interface) {
++		dropbear_log(LOG_INFO, "Binding to interface '%s'", svr_opts.interface);
++	}
++
++	if (reexec_fd_arg) {
++		if (m_str_to_uint(reexec_fd_arg, &svr_opts.reexec_childpipe) == DROPBEAR_FAILURE
++			|| svr_opts.reexec_childpipe < 0) {
++			dropbear_exit("Bad -2");
++		}
++	}
++
++	if (svr_opts.multiauthmethod && svr_opts.noauthpass) {
++		dropbear_exit("-t and -s are incompatible");
++	}
++	if (svr_opts.multiauthmethod && svr_opts.allowblankpass) {
++		dropbear_exit("-t and -B are incompatible");
++	}
++
++	if (strlen(svr_opts.authorized_keys_dir) == 0) {
++		dropbear_exit("Bad -D");
++	}
++
++#if DROPBEAR_PLUGIN
++	if (pubkey_plugin) {
++		if (svr_opts.multiauthmethod) {
++			dropbear_exit("-t and plugins are incompatible");
++		}
++
++		svr_opts.pubkey_plugin = m_strdup(pubkey_plugin);
++		char *args = strchr(svr_opts.pubkey_plugin, ',');
++		if (args) {
++			*args='\0';
++			++args;
++		}
++		svr_opts.pubkey_plugin_options = args;
++	}
++#endif
++	if (algo_print_arg) {
++		print_algos(algo_print_arg);
++		/* No return */
++	}
++}
++
++static void addportandaddress(const char* spec) {
++	char *port = NULL, *address = NULL;
++
++	if (svr_opts.portcount >= DROPBEAR_MAX_PORTS) {
++		return;
++	}
++
++	if (split_address_port(spec, &address, &port) == DROPBEAR_FAILURE) {
++		dropbear_exit("Bad -p argument");
++	}
++
++	/* A bare port */
++	if (!port) {
++		port = address;
++		address = NULL;
++	}
++
++	if (!address) {
++		/* no address given -> fill in the default address */
++		address = m_strdup(DROPBEAR_DEFADDRESS);
++	}
++
++	if (port[0] == '\0') {
++		/* empty port -> exit */
++		dropbear_exit("Bad port");
++	}
++	svr_opts.ports[svr_opts.portcount] = port;
++	svr_opts.addresses[svr_opts.portcount] = address;
++	svr_opts.portcount++;
++}
++
++static void disablekey(enum signature_type type) {
++	int i;
++	TRACE(("Disabling key type %d", type))
++	for (i = 0; sigalgs[i].name != NULL; i++) {
++		if ((int)sigalgs[i].val == (int)type) {
++			sigalgs[i].usable = 0;
++			break;
++		}
++	}
++}
++
++void disable_sig_except(enum signature_type allow_type) {
++	int i;
++	TRACE(("Disabling other sigs except %d", allow_type));
++	for (i = 0; sigalgs[i].name != NULL; i++) {
++		enum signature_type sig_type = sigalgs[i].val;
++		if (sig_type != allow_type) {
++			sigalgs[i].usable = 0;
++		}
++	}
++}
++
++static void loadhostkey_helper(const char *name, void** src, void** dst, int fatal_duplicate) {
++	if (*dst) {
++		if (fatal_duplicate) {
++			dropbear_exit("Only one %s key can be specified", name);
++		}
++	} else {
++		*dst = *src;
++		*src = NULL;
++	}
++
++}
++
++/* Must be called after syslog/etc is working */
++static void loadhostkey(const char *keyfile, int fatal_duplicate) {
++	sign_key * read_key = new_sign_key();
++	char *expand_path = expand_homedir_path(keyfile);
++	enum signkey_type type = DROPBEAR_SIGNKEY_ANY;
++	if (readhostkey(expand_path, read_key, &type) == DROPBEAR_FAILURE) {
++		if (!svr_opts.delay_hostkey) {
++			dropbear_log(LOG_WARNING, "Failed loading %s", expand_path);
++		}
++	}
++	m_free(expand_path);
++
++#if DROPBEAR_RSA
++	if (type == DROPBEAR_SIGNKEY_RSA) {
++		loadhostkey_helper("RSA", (void**)&read_key->rsakey, (void**)&svr_opts.hostkey->rsakey, fatal_duplicate);
++	}
++#endif
++
++#if DROPBEAR_DSS
++	if (type == DROPBEAR_SIGNKEY_DSS) {
++		loadhostkey_helper("DSS", (void**)&read_key->dsskey, (void**)&svr_opts.hostkey->dsskey, fatal_duplicate);
++	}
++#endif
++
++#if DROPBEAR_ECDSA
++#if DROPBEAR_ECC_256
++	if (type == DROPBEAR_SIGNKEY_ECDSA_NISTP256) {
++		loadhostkey_helper("ECDSA256", (void**)&read_key->ecckey256, (void**)&svr_opts.hostkey->ecckey256, fatal_duplicate);
++	}
++#endif
++#if DROPBEAR_ECC_384
++	if (type == DROPBEAR_SIGNKEY_ECDSA_NISTP384) {
++		loadhostkey_helper("ECDSA384", (void**)&read_key->ecckey384, (void**)&svr_opts.hostkey->ecckey384, fatal_duplicate);
++	}
++#endif
++#if DROPBEAR_ECC_521
++	if (type == DROPBEAR_SIGNKEY_ECDSA_NISTP521) {
++		loadhostkey_helper("ECDSA521", (void**)&read_key->ecckey521, (void**)&svr_opts.hostkey->ecckey521, fatal_duplicate);
++	}
++#endif
++#endif /* DROPBEAR_ECDSA */
++
++#if DROPBEAR_ED25519
++	if (type == DROPBEAR_SIGNKEY_ED25519) {
++		loadhostkey_helper("ed25519", (void**)&read_key->ed25519key, (void**)&svr_opts.hostkey->ed25519key, fatal_duplicate);
++	}
++#endif
++
++	sign_key_free(read_key);
++	TRACE(("leave loadhostkey"))
++}
++
++static void addhostkey(const char *keyfile) {
++	if (svr_opts.num_hostkey_files >= MAX_HOSTKEYS) {
++		dropbear_exit("Too many hostkeys");
++	}
++	svr_opts.hostkey_files[svr_opts.num_hostkey_files] = m_strdup(keyfile);
++	svr_opts.num_hostkey_files++;
++}
++
++
++void load_all_hostkeys() {
++	int i;
++	int any_keys = 0;
++#if DROPBEAR_ECDSA
++	int loaded_any_ecdsa = 0;
++#endif
++
++	svr_opts.hostkey = new_sign_key();
++
++	for (i = 0; i < svr_opts.num_hostkey_files; i++) {
++		char *hostkey_file = svr_opts.hostkey_files[i];
++		loadhostkey(hostkey_file, 1);
++		m_free(hostkey_file);
++	}
++
++	/* Only load default host keys if a host key is not specified by the user */
++	if (svr_opts.num_hostkey_files == 0) {
++#if DROPBEAR_RSA
++		loadhostkey(RSA_PRIV_FILENAME, 0);
++#endif
++
++#if DROPBEAR_DSS
++		loadhostkey(DSS_PRIV_FILENAME, 0);
++#endif
++
++#if DROPBEAR_ECDSA
++		loadhostkey(ECDSA_PRIV_FILENAME, 0);
++#endif
++#if DROPBEAR_ED25519
++		loadhostkey(ED25519_PRIV_FILENAME, 0);
++#endif
++	}
++
++#if DROPBEAR_RSA
++	if (!svr_opts.delay_hostkey && !svr_opts.hostkey->rsakey) {
++#if DROPBEAR_RSA_SHA256
++		disablekey(DROPBEAR_SIGNATURE_RSA_SHA256);
++#endif
++#if DROPBEAR_RSA_SHA1
++		disablekey(DROPBEAR_SIGNATURE_RSA_SHA1);
++#endif
++	} else {
++		any_keys = 1;
++	}
++#endif
++
++#if DROPBEAR_DSS
++	if (!svr_opts.delay_hostkey && !svr_opts.hostkey->dsskey) {
++		disablekey(DROPBEAR_SIGNATURE_DSS);
++	} else {
++		any_keys = 1;
++	}
++#endif
++
++#if DROPBEAR_ECDSA
++	/* We want to advertise a single ecdsa algorithm size.
++	- If there is a ecdsa hostkey at startup we choose that that size.
++	- If we generate at runtime we choose the default ecdsa size.
++	- Otherwise no ecdsa keys will be advertised */
++
++	/* check if any keys were loaded at startup */
++	loaded_any_ecdsa = 
++		0
++#if DROPBEAR_ECC_256
++		|| svr_opts.hostkey->ecckey256
++#endif
++#if DROPBEAR_ECC_384
++		|| svr_opts.hostkey->ecckey384
++#endif
++#if DROPBEAR_ECC_521
++		|| svr_opts.hostkey->ecckey521
++#endif
++		;
++	any_keys |= loaded_any_ecdsa;
++
++	/* Or an ecdsa key could be generated at runtime */
++	any_keys |= svr_opts.delay_hostkey;
++
++	/* At most one ecdsa key size will be left enabled */
++#if DROPBEAR_ECC_256
++	if (!svr_opts.hostkey->ecckey256
++		&& (!svr_opts.delay_hostkey || loaded_any_ecdsa || ECDSA_DEFAULT_SIZE != 256 )) {
++		disablekey(DROPBEAR_SIGNATURE_ECDSA_NISTP256);
++	}
++#endif
++#if DROPBEAR_ECC_384
++	if (!svr_opts.hostkey->ecckey384
++		&& (!svr_opts.delay_hostkey || loaded_any_ecdsa || ECDSA_DEFAULT_SIZE != 384 )) {
++		disablekey(DROPBEAR_SIGNATURE_ECDSA_NISTP384);
++	}
++#endif
++#if DROPBEAR_ECC_521
++	if (!svr_opts.hostkey->ecckey521
++		&& (!svr_opts.delay_hostkey || loaded_any_ecdsa || ECDSA_DEFAULT_SIZE != 521 )) {
++		disablekey(DROPBEAR_SIGNATURE_ECDSA_NISTP521);
++	}
++#endif
++#endif /* DROPBEAR_ECDSA */
++
++#if DROPBEAR_ED25519
++	if (!svr_opts.delay_hostkey && !svr_opts.hostkey->ed25519key) {
++		disablekey(DROPBEAR_SIGNATURE_ED25519);
++	} else {
++		any_keys = 1;
++	}
++#endif
++#if DROPBEAR_SK_ECDSA
++	disablekey(DROPBEAR_SIGNATURE_SK_ECDSA_NISTP256);
++#endif 
++#if DROPBEAR_SK_ED25519
++	disablekey(DROPBEAR_SIGNATURE_SK_ED25519);
++#endif
++
++	if (!any_keys) {
++		dropbear_exit("No hostkeys available. 'dropbear -R' may be useful or run dropbearkey.");
++	}
++}
++
++static void load_banner(void) {
++	struct stat buf;
++	if (stat(svr_opts.bannerfile, &buf) != 0) {
++		dropbear_log(LOG_WARNING, "Error opening banner file '%s'",
++				svr_opts.bannerfile);
++		return;
++	}
++
++	if (buf.st_size > MAX_BANNER_SIZE) {
++		dropbear_log(LOG_WARNING, "Banner file too large, max is %d bytes",
++				MAX_BANNER_SIZE);
++		return;
++	}
++
++	svr_opts.banner = buf_new(buf.st_size);
++	if (buf_readfile(svr_opts.banner, svr_opts.bannerfile) != DROPBEAR_SUCCESS) {
++		dropbear_log(LOG_WARNING, "Error reading banner file '%s'",
++				svr_opts.bannerfile);
++		buf_free(svr_opts.banner);
++		svr_opts.banner = NULL;
++		return;
++	}
++	buf_setpos(svr_opts.banner, 0);
++
++}
+diff -uN dropbear-2026.94/src/svr-session.c dropbear/src/svr-session.c
+--- dropbear-2026.94/src/svr-session.c	2026-07-23 07:00:00.000000000 -0400
++++ dropbear/src/svr-session.c	2026-07-23 07:00:00.000000000 -0400
 @@ -40,6 +40,7 @@
  #include "auth.h"
  #include "runopts.h"
@@ -663,7 +5754,7 @@ diff -uN dropbear-2024.86/src/svr-session.c dropbear/src/svr-session.c
  #include "fuzz.h"
  
  static void svr_remoteclosed(void);
-@@ -326,6 +327,13 @@
+@@ -331,6 +332,13 @@
  	}
  #endif
  
@@ -677,9 +5768,399 @@ diff -uN dropbear-2024.86/src/svr-session.c dropbear/src/svr-session.c
  	/* if we are using DEBUG_TRACE, we want to print to stderr even if
  	 * syslog is used, so it is included in error reports */
  #if DEBUG_TRACE
---- dropbear-2024.86/configure	2024-10-22 10:30:00.000000000 -0400
-+++ dropbear/configure	2024-10-22 10:30:00.000000000 -0400
-@@ -4139,7 +4139,7 @@
+diff -uN dropbear-2026.94/src/svr-session.c.orig dropbear/src/svr-session.c.orig
+--- dropbear-2026.94/src/svr-session.c.orig	1969-12-31 19:00:00.000000000 -0500
++++ dropbear/src/svr-session.c.orig	2026-07-23 07:00:00.000000000 -0400
+@@ -0,0 +1,386 @@
++/*
++ * Dropbear - a SSH2 server
++ * 
++ * Copyright (c) 2002,2003 Matt Johnston
++ * All rights reserved.
++ * 
++ * Permission is hereby granted, free of charge, to any person obtaining a copy
++ * of this software and associated documentation files (the "Software"), to deal
++ * in the Software without restriction, including without limitation the rights
++ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++ * copies of the Software, and to permit persons to whom the Software is
++ * furnished to do so, subject to the following conditions:
++ * 
++ * The above copyright notice and this permission notice shall be included in
++ * all copies or substantial portions of the Software.
++ * 
++ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++ * SOFTWARE. */
++
++#include "includes.h"
++#include "session.h"
++#include "dbutil.h"
++#include "packet.h"
++#include "algo.h"
++#include "buffer.h"
++#include "dss.h"
++#include "ssh.h"
++#include "dbrandom.h"
++#include "kex.h"
++#include "channel.h"
++#include "chansession.h"
++#include "atomicio.h"
++#include "forward.h"
++#include "service.h"
++#include "auth.h"
++#include "runopts.h"
++#include "crypto_desc.h"
++#include "fuzz.h"
++
++static void svr_remoteclosed(void);
++static void svr_algos_initialise(void);
++
++struct serversession svr_ses; /* GLOBAL */
++
++static const packettype svr_packettypes[] = {
++	{SSH_MSG_CHANNEL_DATA, recv_msg_channel_data},
++	{SSH_MSG_CHANNEL_WINDOW_ADJUST, recv_msg_channel_window_adjust},
++	{SSH_MSG_USERAUTH_REQUEST, recv_msg_userauth_request}, /* server */
++	{SSH_MSG_SERVICE_REQUEST, recv_msg_service_request}, /* server */
++	{SSH_MSG_KEXINIT, recv_msg_kexinit},
++	{SSH_MSG_KEXDH_INIT, recv_msg_kexdh_init}, /* server */
++	{SSH_MSG_NEWKEYS, recv_msg_newkeys},
++	{SSH_MSG_GLOBAL_REQUEST, svr_recv_msg_global_request},
++	{SSH_MSG_CHANNEL_REQUEST, recv_msg_channel_request},
++	{SSH_MSG_CHANNEL_OPEN, recv_msg_channel_open},
++	{SSH_MSG_CHANNEL_EOF, recv_msg_channel_eof},
++	{SSH_MSG_CHANNEL_CLOSE, recv_msg_channel_close},
++	{SSH_MSG_CHANNEL_SUCCESS, ignore_recv_response},
++	{SSH_MSG_CHANNEL_FAILURE, ignore_recv_response},
++	{SSH_MSG_REQUEST_FAILURE, ignore_recv_response}, /* for keepalive */
++	{SSH_MSG_REQUEST_SUCCESS, ignore_recv_response}, /* client */
++#if DROPBEAR_LISTENERS
++	{SSH_MSG_CHANNEL_OPEN_CONFIRMATION, recv_msg_channel_open_confirmation},
++	{SSH_MSG_CHANNEL_OPEN_FAILURE, recv_msg_channel_open_failure},
++#endif
++	{0, NULL} /* End */
++};
++
++static const struct ChanType *svr_chantypes[] = {
++	&svrchansess,
++#if DROPBEAR_SVR_LOCALTCPFWD
++	&svr_chan_tcpdirect,
++#endif
++#if DROPBEAR_SVR_LOCALSTREAMFWD
++	&svr_chan_streamlocal,
++#endif
++	NULL /* Null termination is mandatory. */
++};
++
++static void
++svr_session_cleanup(void) {
++	svr_pubkey_options_cleanup(ses.authstate.pubkey_options);
++	ses.authstate.pubkey_options = NULL;
++
++	m_free(svr_ses.addrstring);
++	m_free(svr_ses.remotehost);
++	m_free(svr_ses.childpids);
++	svr_ses.childpidsize = 0;
++
++#if DROPBEAR_PLUGIN
++        if (svr_ses.plugin_handle != NULL) {
++            if (svr_ses.plugin_instance) {
++                svr_ses.plugin_instance->delete_plugin(svr_ses.plugin_instance);
++                svr_ses.plugin_instance = NULL;
++            }
++
++            dlclose(svr_ses.plugin_handle);
++            svr_ses.plugin_handle = NULL;
++        }
++#endif
++}
++
++void svr_session(int sock, int childpipe) {
++	char *host, *port;
++	size_t len;
++
++	common_session_init(sock, sock);
++
++	/* Initialise server specific parts of the session */
++	svr_ses.childpipe = childpipe;
++#if DROPBEAR_VFORK
++	svr_ses.server_pid = getpid();
++#endif
++
++	/* for logging the remote address */
++	get_socket_address(ses.sock_in, NULL, NULL, &host, &port, 0);
++	len = strlen(host) + strlen(port) + 2;
++	svr_ses.addrstring = m_malloc(len);
++	/* bracket is needed if it's IPv6 address */
++	if (strchr(host, ':') != NULL) {
++		snprintf(svr_ses.addrstring, len, "[%s]:%s", host, port);
++	} else {
++		snprintf(svr_ses.addrstring, len, "%s:%s", host, port);
++	}
++	m_free(host);
++	m_free(port);
++
++#if DROPBEAR_PLUGIN
++        /* Initializes the PLUGIN Plugin */
++        svr_ses.plugin_handle = NULL;
++        svr_ses.plugin_instance = NULL;
++        if (svr_opts.pubkey_plugin) {
++#if DEBUG_TRACE
++            const int verbose = debug_trace;
++#else
++            const int verbose = 0;
++#endif
++            PubkeyExtPlugin_newFn  pluginConstructor;
++
++            /* RTLD_NOW: fails if not all the symbols are resolved now. Better fail now than at run-time */
++            svr_ses.plugin_handle = dlopen(svr_opts.pubkey_plugin, RTLD_NOW);
++            if (svr_ses.plugin_handle == NULL) {
++                dropbear_exit("failed to load external pubkey plugin '%s': %s", svr_opts.pubkey_plugin, dlerror());
++            }
++            pluginConstructor = (PubkeyExtPlugin_newFn)dlsym(svr_ses.plugin_handle, DROPBEAR_PUBKEY_PLUGIN_FNNAME_NEW);
++            if (!pluginConstructor) {
++                dropbear_exit("plugin constructor method not found in external pubkey plugin");
++            }
++
++            /* Create an instance of the plugin */
++            svr_ses.plugin_instance = pluginConstructor(verbose, svr_opts.pubkey_plugin_options, svr_ses.addrstring);
++            if (svr_ses.plugin_instance == NULL) {
++                dropbear_exit("external plugin initialization failed");
++            }
++            /* Check if the plugin is compatible */
++            if ( (svr_ses.plugin_instance->api_version[0] != DROPBEAR_PLUGIN_VERSION_MAJOR) ||
++                 (svr_ses.plugin_instance->api_version[1] < DROPBEAR_PLUGIN_VERSION_MINOR) ) {
++                dropbear_exit("plugin version check failed: "
++                              "Dropbear=%d.%d, plugin=%d.%d",
++                        DROPBEAR_PLUGIN_VERSION_MAJOR, DROPBEAR_PLUGIN_VERSION_MINOR,
++                        svr_ses.plugin_instance->api_version[0], svr_ses.plugin_instance->api_version[1]);
++            }
++            if (svr_ses.plugin_instance->api_version[1] > DROPBEAR_PLUGIN_VERSION_MINOR) {
++                dropbear_log(LOG_WARNING, "plugin API newer than dropbear API: "
++                              "Dropbear=%d.%d, plugin=%d.%d",
++                        DROPBEAR_PLUGIN_VERSION_MAJOR, DROPBEAR_PLUGIN_VERSION_MINOR,
++                        svr_ses.plugin_instance->api_version[0], svr_ses.plugin_instance->api_version[1]);
++            }
++            dropbear_log(LOG_INFO, "successfully loaded and initialized pubkey plugin '%s'", svr_opts.pubkey_plugin);
++        }
++#endif
++
++	svr_authinitialise();
++	chaninitialise(svr_chantypes);
++	svr_chansessinitialise();
++	svr_algos_initialise();
++
++	get_socket_address(ses.sock_in, NULL, NULL, 
++			&svr_ses.remotehost, NULL, 1);
++
++	/* set up messages etc */
++	ses.remoteclosed = svr_remoteclosed;
++	ses.extra_session_cleanup = svr_session_cleanup;
++
++	/* packet handlers */
++	ses.packettypes = svr_packettypes;
++
++	ses.isserver = 1;
++
++	/* We're ready to go now */
++	ses.init_done = 1;
++
++	/* exchange identification, version etc */
++	send_session_identification();
++	
++	kexfirstinitialise(); /* initialise the kex state */
++
++	/* start off with key exchange */
++	send_msg_kexinit();
++
++#if DROPBEAR_FUZZ
++    if (fuzz.fuzzing) {
++        fuzz_svr_hook_preloop();
++    }
++#endif
++
++	/* Run the main for-loop. */
++	session_loop(svr_chansess_checksignal);
++
++	/* Not reached */
++
++}
++
++/* cleanup and exit - format must be <= 100 chars */
++void svr_dropbear_exit(int exitcode, const char* format, va_list param) {
++	char exitmsg[150];
++	char fullmsg[300];
++	char fromaddr[60];
++	int i;
++	int add_delay = 0;
++
++#if DROPBEAR_PLUGIN
++	if ((ses.plugin_session != NULL)) {
++		svr_ses.plugin_instance->delete_session(ses.plugin_session);
++	}
++	ses.plugin_session = NULL;
++	svr_opts.pubkey_plugin_options = NULL;
++	m_free(svr_opts.pubkey_plugin);
++#endif
++
++	/* Render the formatted exit message */
++	vsnprintf(exitmsg, sizeof(exitmsg), format, param);
++
++	/* svr_ses.addrstring may not be set for some early exits, or for
++	the listener process */
++	fromaddr[0] = '\0';
++	if (svr_ses.addrstring) {
++	    snprintf(fromaddr, sizeof(fromaddr), " from <%s>", svr_ses.addrstring);
++    }
++
++	/* Add the prefix depending on session/auth state */
++	if (!ses.init_done) {
++		/* before session init */
++		snprintf(fullmsg, sizeof(fullmsg), "Early exit%s: %s", fromaddr, exitmsg);
++	} else if (ses.authstate.authdone) {
++		/* user has authenticated */
++		snprintf(fullmsg, sizeof(fullmsg),
++				"Exit (%s)%s: %s", 
++				ses.authstate.pw_name, fromaddr, exitmsg);
++	} else if (ses.authstate.pw_name) {
++		/* we have a potential user */
++		snprintf(fullmsg, sizeof(fullmsg), 
++				"Exit before auth%s: (user '%s', %u fails): %s",
++				fromaddr, ses.authstate.pw_name, ses.authstate.failcount, exitmsg);
++		add_delay = 1;
++	} else {
++		/* before userauth */
++		snprintf(fullmsg, sizeof(fullmsg), "Exit before auth%s: %s", fromaddr, exitmsg);
++		add_delay = 1;
++	}
++
++	dropbear_log(LOG_INFO, "%s", fullmsg);
++
++	/* To make it harder for attackers, introduce a delay to keep an
++	 * unauthenticated session open a bit longer, thus blocking a connection
++	 * slot until after the delay. Without this, while there is a limit on
++	 * the amount of attempts an attacker can make at the same time
++	 * (MAX_UNAUTH_PER_IP), the time taken by dropbear to handle one attempt
++	 * is still short and thus for each of the allowed parallel attempts
++	 * many attempts can be chained one after the other. The attempt rate is
++	 * then:
++	 *     "MAX_UNAUTH_PER_IP / <process time of one attempt>".
++	 * With the delay, this rate becomes:
++	 *     "MAX_UNAUTH_PER_IP / UNAUTH_CLOSE_DELAY".
++	 */
++	if ((add_delay != 0) && (UNAUTH_CLOSE_DELAY > 0)) {
++		TRACE(("svr_dropbear_exit: start delay of %d seconds", UNAUTH_CLOSE_DELAY));
++		sleep(UNAUTH_CLOSE_DELAY);
++		TRACE(("svr_dropbear_exit: end delay of %d seconds", UNAUTH_CLOSE_DELAY));
++	}
++
++#if DROPBEAR_VFORK
++	/* For uclinux only the main server process should cleanup - we don't want
++	 * forked children doing that */
++	if (svr_ses.server_pid == getpid())
++#endif
++	{
++		/* must be after we've done with username etc */
++		session_cleanup();
++	}
++
++#if DROPBEAR_FUZZ
++	/* longjmp before cleaning up svr_opts */
++    if (fuzz.do_jmp) {
++        longjmp(fuzz.jmp, 1);
++    }
++#endif
++
++	if (svr_opts.hostkey) {
++		sign_key_free(svr_opts.hostkey);
++		svr_opts.hostkey = NULL;
++	}
++	for (i = 0; i < DROPBEAR_MAX_PORTS; i++) {
++		m_free(svr_opts.addresses[i]);
++		m_free(svr_opts.ports[i]);
++	}
++
++    
++	exit(exitcode);
++
++}
++
++/* priority is priority as with syslog() */
++void svr_dropbear_log(int priority, const char* format, va_list param) {
++
++	char printbuf[1024];
++	char datestr[20];
++	time_t timesec;
++	int havetrace = 0;
++
++	vsnprintf(printbuf, sizeof(printbuf), format, param);
++
++#ifndef DISABLE_SYSLOG
++	if (opts.usingsyslog) {
++		syslog(priority, "%s", printbuf);
++	}
++#endif
++
++	/* if we are using DEBUG_TRACE, we want to print to stderr even if
++	 * syslog is used, so it is included in error reports */
++#if DEBUG_TRACE
++	havetrace = debug_trace;
++#endif
++
++	if (!opts.usingsyslog || havetrace) {
++		struct tm * local_tm = NULL;
++		timesec = time(NULL);
++		local_tm = localtime(&timesec);
++		if (local_tm == NULL
++			|| strftime(datestr, sizeof(datestr), "%b %d %H:%M:%S", 
++						local_tm) == 0)
++		{
++			/* upon failure, just print the epoch-seconds time. */
++			snprintf(datestr, sizeof(datestr), "%d", (int)timesec);
++		}
++		fprintf(stderr, "[%d] %s %s\n", getpid(), datestr, printbuf);
++	}
++}
++
++/* called when the remote side closes the connection */
++static void svr_remoteclosed() {
++
++	m_close(ses.sock_in);
++	if (ses.sock_in != ses.sock_out) {
++		m_close(ses.sock_out);
++	}
++	ses.sock_in = -1;
++	ses.sock_out = -1;
++	dropbear_close("Exited normally");
++
++}
++
++static void svr_algos_initialise(void) {
++	algo_type *algo;
++	for (algo = sshkex; algo->name; algo++) {
++#if DROPBEAR_DH_GROUP1 && DROPBEAR_DH_GROUP1_CLIENTONLY
++		if (strcmp(algo->name, "diffie-hellman-group1-sha1") == 0) {
++			algo->usable = 0;
++		}
++#endif
++#if DROPBEAR_EXT_INFO
++		if (strcmp(algo->name, SSH_EXT_INFO_C) == 0) {
++			algo->usable = 0;
++		}
++#endif
++		if (strcmp(algo->name, SSH_STRICT_KEX_C) == 0) {
++			algo->usable = 0;
++		}
++	}
++}
++
+--- dropbear-2026.94/configure	2026-07-23 07:00:00.000000000 -0400
++++ dropbear/configure	2026-07-23 07:00:00.000000000 -0400
+@@ -4133,7 +4133,7 @@
  	{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: Checking for available hardened build flags:" >&5
  printf "%s\n" "$as_me: Checking for available hardened build flags:" >&6;}
  	# relocation flags don't make sense for static builds

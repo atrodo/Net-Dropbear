@@ -1,0 +1,20 @@
+--- src/cli-main.c	2024-10-22 10:30:00.000000000 -0400
++++ src/cli-main.c	2024-10-22 10:30:00.000000000 -0400
+@@ -32,12 +32,17 @@
+ #include "crypto_desc.h"
+ #include "netio.h"
+ #include "fuzz.h"
++#include "libdropbear.h"
+ 
+ #if DROPBEAR_CLI_PROXYCMD
+ static void cli_proxy_cmd(int *sock_in, int *sock_out, pid_t *pid_out);
+ static void kill_proxy_sighandler(int signo);
+ #endif
+ 
++#ifdef ENABLE_LIBDROPBEAR
++struct dropbear_hooks hooks; /* GLOBAL */
++#endif
++
+ #if defined(DBMULTI_dbclient) || !DROPBEAR_MULTI
+ #if defined(DBMULTI_dbclient) && DROPBEAR_MULTI
+ int cli_main(int argc, char ** argv) {

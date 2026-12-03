@@ -30,6 +30,7 @@
 #include "dbutil.h"
 #include "auth.h"
 #include "runopts.h"
+#include "libdropbear.h"
 
 #if DROPBEAR_SVR_PASSWORD_AUTH
 
@@ -68,7 +69,30 @@ void svr_auth_password(int valid_user) {
 	if (valid_user && passwordlen <= DROPBEAR_MAX_PASSWORD_LEN) {
 		/* the first bytes of passwdcrypt are the salt */
 		passwdcrypt = ses.authstate.pw_passwd;
-		testcrypt = crypt(password, passwdcrypt);
+#ifdef ENABLE_LIBDROPBEAR
+		if (hooks.on_crypt_passwd != NULL)
+		{
+			char * tmp_passwd = m_strdup(password);
+			char** output = &tmp_passwd;
+
+			int ret = hooks.on_crypt_passwd(output, passwdcrypt, ses.authstate.pw_name);
+			if ( ret == LIBDROPBEAR_HOOK_COMPLETE)
+			{
+				testcrypt = *output;
+			}
+
+			if (testcrypt != tmp_passwd)
+			{
+				m_burn(tmp_passwd, strlen(tmp_passwd));
+				m_free(tmp_passwd);
+			}
+		}
+#endif
+
+		if (testcrypt == NULL)
+		{
+			testcrypt = crypt((char*)password, passwdcrypt);
+		}
 	}
 	m_burn(password, passwordlen);
 	m_free(password);

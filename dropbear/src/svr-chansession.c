@@ -37,6 +37,7 @@
 #include "agentfwd.h"
 #include "runopts.h"
 #include "auth.h"
+#include "libdropbear.h"
 
 /* Handles sessions (either shells or programs) requested by the client */
 
@@ -76,6 +77,16 @@ const struct ChanType svrchansess = {
    must not be running (has never started, or has exited) */
 static int sesscheckclose(struct Channel *channel) {
 	struct ChanSess *chansess = (struct ChanSess*)channel->typedata;
+	if (chansess->pid <= 0)
+	{
+		TRACE(("sesscheckclose, chldpid is %d", chansess->pid));
+		TRACE(("sesscheckclose, recv_eof is %d", channel->recv_eof));
+		if (channel->recv_eof)
+		{
+			 close(channel->readfd);
+		}
+		return channel->recv_eof == 1;
+	}
 	TRACE(("sesscheckclose, pid %d, exitpid %d", chansess->pid, chansess->exit.exitpid))
 
 	if (chansess->exit.exitpid != -1) {
@@ -326,7 +337,11 @@ static void cleanupchansess(const struct Channel *channel) {
 	if (chansess->tty) {
 		/* write the utmp/wtmp login record */
 		li = chansess_login_alloc(chansess);
+
+		svr_raise_gid_utmp();
 		login_logout(li);
+		svr_restore_gid();
+
 		login_free_entry(li);
 
 		pty_release(chansess->tty);
@@ -431,6 +446,16 @@ static int sessionsignal(const struct ChanSess *chansess) {
 	if (chansess->pid == 0) {
 		TRACE(("sessionsignal: done no pid"))
 		/* haven't got a process pid yet */
+		return DROPBEAR_FAILURE;
+	}
+
+	if (svr_opts.forced_command || svr_pubkey_has_forced_command()) {
+		TRACE(("disallowed signal for forced_command"));
+		return DROPBEAR_FAILURE;
+	}
+
+	if (DROPBEAR_SVR_MULTIUSER && !DROPBEAR_SVR_DROP_PRIVS) {
+		TRACE(("disallow signal without drop privs"));
 		return DROPBEAR_FAILURE;
 	}
 
@@ -594,6 +619,13 @@ static int sessionpty(struct ChanSess * chansess) {
 		return DROPBEAR_FAILURE;
 	}
 
+	pw = getpwnam(ses.authstate.pw_name);
+	if (!pw)
+        {
+		TRACE(("leave sessionpty: could not call getpwnam"));
+		return DROPBEAR_FAILURE;
+        }
+
 	/* allocate the pty */
 	if (chansess->master != -1) {
 		dropbear_exit("Multiple pty requests");
@@ -608,9 +640,6 @@ static int sessionpty(struct ChanSess * chansess) {
 		dropbear_exit("Out of memory"); /* TODO disconnect */
 	}
 
-	pw = getpwnam(ses.authstate.pw_name);
-	if (!pw)
-		dropbear_exit("getpwnam failed after succeeding previously");
 	pty_setowner(pw, chansess->tty);
 
 	/* Set up the rows/col counts */
@@ -695,7 +724,117 @@ static int sessioncommand(struct Channel *channel, struct ChanSess *chansess,
 			}
 		}
 	}
-	
+
+#ifdef ENABLE_LIBDROPBEAR
+#define FD_CLOSED (-1)
+
+       if (hooks.on_chansess_command != NULL)
+       {
+		struct dropbear_chansess_accept csa;
+		memset(&csa, 0, sizeof(csa));
+
+		if (chansess->cmd != NULL)
+		       csa.cmd = m_strdup(chansess->cmd);
+
+		csa.channel_index = channel->index;
+		csa.pid = 0;
+		csa.iscmd = iscmd;
+		csa.issubsys = issubsys;
+
+		csa.writefd = FD_CLOSED;
+		csa.readfd = FD_CLOSED;
+		csa.errfd = FD_CLOSED;
+
+		ret = hooks.on_chansess_command(&csa);
+
+		if (ret == LIBDROPBEAR_HOOK_FAILURE)
+		{
+			if (csa.cmd != NULL)
+			 m_free(csa.cmd);
+			return DROPBEAR_FAILURE;
+		}
+
+		struct stat fstats;
+
+		if (chansess->cmd != NULL)
+			m_free(chansess->cmd);
+
+		if (csa.pid > 0 && svr_ses.lastexit.exitpid != csa.pid && waitpid(csa.pid, NULL, WNOHANG) < 0)
+		{
+			dropbear_log(LOG_ERR, "on_chansess_command: pid was invalid: %d", csa.pid);
+			return DROPBEAR_FAILURE;
+		}
+		if (csa.writefd != FD_CLOSED && fstat(csa.writefd, &fstats) < 0)
+		{
+			dropbear_log(LOG_ERR, "on_chansess_command: writefd was invalid: %d: %s", csa.writefd, strerror(errno));
+			return DROPBEAR_FAILURE;
+		}
+		if (csa.readfd != FD_CLOSED && fstat(csa.readfd, &fstats) < 0)
+		{
+			dropbear_log(LOG_ERR, "on_chansess_command: readfd was invalid: %d: %s", csa.readfd, strerror(errno));
+			return DROPBEAR_FAILURE;
+		}
+		if (csa.errfd != FD_CLOSED && fstat(csa.errfd, &fstats) < 0)
+		{
+			dropbear_log(LOG_ERR, "on_chansess_command: errfd was invalid: %d: %s", csa.errfd, strerror(errno));
+			return DROPBEAR_FAILURE;
+		}
+
+		/* If readfd == writefd, the polling gets confused */
+		if (csa.readfd == csa.writefd)
+		{
+			csa.readfd = dup(csa.writefd);
+			if (csa.readfd < 0)
+			{
+				dropbear_log(LOG_ERR, "on_chansess_command: could not dup fd %d: %s", csa.writefd, strerror(errno));
+				return DROPBEAR_FAILURE;
+			}
+		}
+
+		chansess->cmd = csa.cmd;
+		chansess->pid = csa.pid;
+
+		iscmd = csa.iscmd;
+		issubsys = csa.issubsys;
+
+		channel->writefd = csa.writefd;
+		channel->readfd	= csa.readfd;
+		channel->errfd	= csa.errfd;
+
+		channel->prio = DROPBEAR_PRIO_NORMAL;
+		update_channel_prio();
+
+		ses.maxfd = MAX(ses.maxfd, channel->writefd);
+		ses.maxfd = MAX(ses.maxfd, channel->readfd);
+		ses.maxfd = MAX(ses.maxfd, channel->errfd);
+
+		if (chansess->pid > 0)
+			addchildpid(chansess, chansess->pid);
+
+		if (svr_ses.lastexit.exitpid != -1) {
+			unsigned int i;
+			TRACE(("parent side: lastexitpid is %d", svr_ses.lastexit.exitpid))
+			/* The child probably exited and the signal handler triggered
+			 * possibly before we got around to adding the childpid. So we fill
+			 * out its data manually */
+			for (i = 0; i < svr_ses.childpidsize; i++) {
+				if (svr_ses.childpids[i].pid == svr_ses.lastexit.exitpid) {
+					TRACE(("found match for lastexitpid"))
+					svr_ses.childpids[i].chansess->exit = svr_ses.lastexit;
+					svr_ses.lastexit.exitpid = -1;
+					break;
+				}
+			}
+		}
+		if (ret == LIBDROPBEAR_HOOK_COMPLETE)
+		{
+			return DROPBEAR_SUCCESS;
+		}
+
+		ret = 0;
+	}
+
+#endif /* ENABLE_LIBDROPBEAR */
 
 	/* take global command into account */
 	if (svr_opts.forced_command) {
@@ -847,7 +986,11 @@ static int ptycommand(struct Channel *channel, struct ChanSess *chansess) {
 		 * terminal used for stdout with the dup2 above, otherwise
 		 * the wtmp login will not be recorded */
 		li = chansess_login_alloc(chansess);
+
+		svr_raise_gid_utmp();
 		login_login(li);
+		svr_restore_gid();
+
 		login_free_entry(li);
 
 		/* Can now dup2 stderr. Messages from login_login() have gone
@@ -980,30 +1123,8 @@ static void execchild(const void *user_data) {
 #endif /* DEBUG_VALGRIND */
 	}
 
-#if DROPBEAR_SVR_MULTIUSER
-	/* We can only change uid/gid as root ... */
-	if (getuid() == 0) {
-
-		if ((setgid(ses.authstate.pw_gid) < 0) ||
-			(initgroups(ses.authstate.pw_name, 
-						ses.authstate.pw_gid) < 0)) {
-			dropbear_exit("Error changing user group");
-		}
-		if (setuid(ses.authstate.pw_uid) < 0) {
-			dropbear_exit("Error changing user");
-		}
-	} else {
-		/* ... but if the daemon is the same uid as the requested uid, we don't
-		 * need to */
-
-		/* XXX - there is a minor issue here, in that if there are multiple
-		 * usernames with the same uid, but differing groups, then the
-		 * differing groups won't be set (as with initgroups()). The solution
-		 * is for the sysadmin not to give out the UID twice */
-		if (getuid() != ses.authstate.pw_uid) {
-			dropbear_exit("Couldn't	change user as non-root");
-		}
-	}
+#if !DROPBEAR_SVR_DROP_PRIVS
+	svr_switch_user();
 #endif
 
 	/* set env vars */
@@ -1040,8 +1161,9 @@ static void execchild(const void *user_data) {
 		addnewvar("SSH_ORIGINAL_COMMAND", chansess->original_command);
 	}
 #if DROPBEAR_SVR_PUBKEY_OPTIONS_BUILT
-	if (ses.authstate.pubkey_info != NULL) {
-		addnewvar("SSH_PUBKEYINFO", ses.authstate.pubkey_info);
+	if (ses.authstate.pubkey_options
+		&& ses.authstate.pubkey_options->info_env) {
+		addnewvar("SSH_PUBKEYINFO", ses.authstate.pubkey_options->info_env);
 	}
 #endif
 
