@@ -155,7 +155,7 @@ diff -uN dropbear-2026.94/src/common-session.c dropbear/src/common-session.c
 +		ret_on_shadow_fill = hooks.on_shadow_fill(&auth.pw_passwd, auth.pw_name);
 +		if (!auth.pw_passwd)
 +		{
-+			dropbear_exit("hooks.on_passwd_fill returned invalid data");
++			dropbear_exit("hooks.on_shadow_fill returned invalid data");
 +		}
 +
 +	}

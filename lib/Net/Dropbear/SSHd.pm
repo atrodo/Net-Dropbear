@@ -411,13 +411,14 @@ B<HOOK_FAILURE> - The passwd information is invalid and the user connection will
 
 The on_shadow_fill hook is called when the shadow file is consulted for a
 users password.  Note that this is called even if HOOK_COMPLETE is returned
-from on_passwd_fill.  The first paramter (crypt_password) is mutable and
+from on_passwd_fill.  The first paramter (crypt_password) is set to the current
+crypt_password in L<AuthState|Net::Dropbear::XS::AuthState>, is mutable and
 can be used to set what the user's crypted password is. If the crypt_password
-is invalid (null), Dropbear will exit.
+is invalid (undef), Dropbear will exit.
 
 B<HOOK_COMPLETE> - The shadow file will not be consulted for the given user
 
-B<HOOK_FAILURE> - Ignored
+B<HOOK_FAILURE> - Ignored, same as returning HOOK_CONTINUE
 
 =item on_crypt_passwd(input_passwd, salt, pw_name)
 
