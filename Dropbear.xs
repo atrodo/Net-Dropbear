@@ -181,14 +181,20 @@ int hooks_on_shadow_fill(char** crypt_password, const char *pw_name)
 
     AV* args = newAV();
 
-    av_push(args, sv_2mortal(newSVpv("", 0)));
-    av_push(args, sv_2mortal(newSVpv(pw_name, 0)));
+    SV* pass_sv = newSVpv(*crypt_password, 0);
+    SV* name_sv = newSVpv(pw_name, 0);
+    av_push(args, pass_sv);
+    av_push(args, name_sv);
+
     int RETVAL = hooks_on("on_shadow_fill", args);
 
-    SV** arg = av_fetch(args, 0, 0);
-    if ( arg != NULL )
+    if ( RETVAL != LIBDROPBEAR_HOOK_FAILURE )
     {
-      *crypt_password = m_strdup(SvPV_nolen(*arg));
+      m_free(*crypt_password);
+      if ( SvOK(pass_sv) )
+      {
+        *crypt_password = m_strdup(SvPV_nolen(pass_sv));
+      }
     }
 
     FREETMPS;
