@@ -147,6 +147,19 @@ diff -uN dropbear-2026.95/src/common-session.c dropbear/src/common-session.c
  	pw = getpwnam(username);
  	if (!pw) {
  		return;
+diff -uN dropbear-2026.95/src/config.h.in dropbear/src/config.h.in
+--- dropbear-2026.95/src/config.h.in	2026-12-09 06:00:00.000000000 -0500
++++ dropbear/src/config.h.in	2026-12-09 06:00:00.000000000 -0500
+@@ -432,7 +432,9 @@
+ #undef _FILE_OFFSET_BITS
+ 
+ /* Use GNU extensions if glibc */
++#ifndef _GNU_SOURCE
+ #undef _GNU_SOURCE
++#endif
+ 
+ /* Define to 1 on platforms where this makes off_t a 64-bit type. */
+ #undef _LARGE_FILES
 diff -uN dropbear-2026.95/src/dropbear.h dropbear/src/dropbear.h
 --- dropbear-2026.95/src/dropbear.h	1969-12-31 19:00:00.000000000 -0500
 +++ dropbear/src/dropbear.h	2026-12-28 23:11:02.295348508 -0500
