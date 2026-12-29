@@ -348,15 +348,19 @@ diff -uN dropbear-2026.95/src/svr-authpubkey.c dropbear/src/svr-authpubkey.c
 diff -uN dropbear-2026.95/src/svr-chansession.c dropbear/src/svr-chansession.c
 --- dropbear-2026.95/src/svr-chansession.c	2026-12-09 06:00:00.000000000 -0500
 +++ dropbear/src/svr-chansession.c	2026-12-09 06:00:00.000000000 -0500
-@@ -37,6 +37,7 @@
+@@ -37,7 +37,11 @@
  #include "agentfwd.h"
  #include "runopts.h"
  #include "auth.h"
 +#include "libdropbear.h"
  
++#ifdef ENABLE_LIBDROPBEAR
++#define FD_CLOSED (-1)
++#endif /* ENABLE_LIBDROPBEAR */
  /* Handles sessions (either shells or programs) requested by the client */
  
-@@ -76,6 +77,16 @@
+ static int sessioncommand(struct Channel *channel, struct ChanSess *chansess,
+@@ -76,6 +80,17 @@
     must not be running (has never started, or has exited) */
  static int sesscheckclose(struct Channel *channel) {
  	struct ChanSess *chansess = (struct ChanSess*)channel->typedata;
@@ -364,16 +368,17 @@ diff -uN dropbear-2026.95/src/svr-chansession.c dropbear/src/svr-chansession.c
 +	{
 +		TRACE(("sesscheckclose, chldpid is %d", chansess->pid));
 +		TRACE(("sesscheckclose, recv_eof is %d", channel->recv_eof));
-+		if (channel->recv_eof)
++		if (channel->recv_eof && channel->readfd >= 0)
 +		{
-+			 close(channel->readfd);
++			m_close(channel->readfd);
++			channel->readfd = FD_CLOSED;
 +		}
 +		return channel->recv_eof == 1;
 +	}
  	TRACE(("sesscheckclose, pid %d, exitpid %d", chansess->pid, chansess->exit.exitpid))
  
  	if (chansess->exit.exitpid != -1) {
-@@ -609,6 +620,13 @@
+@@ -609,6 +624,13 @@
  		return DROPBEAR_FAILURE;
  	}
  
@@ -387,7 +392,7 @@ diff -uN dropbear-2026.95/src/svr-chansession.c dropbear/src/svr-chansession.c
  	/* allocate the pty */
  	if (chansess->master != -1) {
  		dropbear_exit("Multiple pty requests");
-@@ -624,9 +642,6 @@
+@@ -624,9 +646,6 @@
  		dropbear_exit("Out of memory"); /* TODO disconnect */
  	}
  
@@ -397,14 +402,13 @@ diff -uN dropbear-2026.95/src/svr-chansession.c dropbear/src/svr-chansession.c
  	pty_setowner(pw, chansess->tty);
  
  	/* Set up the rows/col counts */
-@@ -711,7 +726,117 @@
+@@ -711,7 +730,116 @@
  			}
  		}
  	}
 -	
 +
 +#ifdef ENABLE_LIBDROPBEAR
-+#define FD_CLOSED (-1)
 +
 +       if (hooks.on_chansess_command != NULL)
 +       {
@@ -572,7 +576,7 @@ diff -uN dropbear-2026.95/src/svr-main.c dropbear/src/svr-main.c
  
  	/* incoming connection select loop */
  	for(;;) {
-@@ -410,6 +422,62 @@
+@@ -410,6 +427,62 @@
  }
  #endif /* NON_INETD_MODE */
  
