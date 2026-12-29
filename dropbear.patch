@@ -538,7 +538,27 @@ diff -uN dropbear-2026.95/src/svr-main.c dropbear/src/svr-main.c
  #if defined(DBMULTI_dropbear) || !DROPBEAR_MULTI
  #if defined(DBMULTI_dropbear) && DROPBEAR_MULTI
  int dropbear_main(int argc, char ** argv, const char* multipath)
-@@ -208,6 +213,13 @@
+@@ -173,12 +178,17 @@
+ #if DROPBEAR_DO_REEXEC
+ 	if (multipath) {
+ 		execfd = open(multipath, O_CLOEXEC|O_RDONLY);
+-	} else {
++	} else if (argc > 0){
+ 		execfd = open(argv[0], O_CLOEXEC|O_RDONLY);
+ 	}
+ 	if (execfd < 0) {
+ 		/* Just fallback to straight fork */
+-		TRACE(("Couldn't open own binary %s, disabling re-exec: %s", argv[0], strerror(errno)))
++		if (argc > 0)
++		{
++			TRACE(("Couldn't open own binary %s, disabling re-exec: %s", argv[0], strerror(errno)))
++		} else {
++			TRACE(("Couldn't open own binary, disabling re-exec: %s", strerror(errno)))
++		}
+ 	}
+ #endif
+ 
+@@ -208,6 +218,13 @@
  		fprintf(pidfile, "%d\n", getpid());
  		fclose(pidfile);
  	}
@@ -552,7 +572,7 @@ diff -uN dropbear-2026.95/src/svr-main.c dropbear/src/svr-main.c
  
  	/* incoming connection select loop */
  	for(;;) {
-@@ -410,6 +422,58 @@
+@@ -410,6 +422,62 @@
  }
  #endif /* NON_INETD_MODE */
  
@@ -564,7 +584,7 @@ diff -uN dropbear-2026.95/src/svr-main.c dropbear/src/svr-main.c
 +	_dropbear_log = svr_dropbear_log;
 +
 +	/* get commandline options */
-+	char * argv[0];
++	char *argv[] = { NULL };
 +	svr_getopts(0, argv);
 +}
 +
@@ -603,7 +623,11 @@ diff -uN dropbear-2026.95/src/svr-main.c dropbear/src/svr-main.c
 +		dropbear_exit("Cannot run Dropbear as a library as root.\n");
 +	};
 +
-+	main_noinetd(1, "", NULL);
++       /* In library mode the forked session must keep running in this process
++          so the hooks still work. argc == 0 tells main_noinetd to skip re-exec.
++       */
++       char *argv[] = { NULL };
++       main_noinetd(0, argv, NULL);
 +	/* notreached */
 +}
 +
