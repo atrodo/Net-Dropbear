@@ -108,7 +108,7 @@ sub build_dropbear
   run("cd $db_src && make distclean")
       if -f "$db_src/Makefile";
 
-  run("cd $db_src && patch -N -i ../dropbear.patch")
+  run("cd $db_src && patch -p1 -N -i ../dropbear.patch")
       if !-f "$db_src/src/libdropbear.h";
 
   run("cd $db_src && ./configure");

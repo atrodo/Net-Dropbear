@@ -61,12 +61,13 @@
 #include "dbrandom.h"
 #include "gensignkey.h"
 
-#if DROPBEAR_ED25519
-#define DEFAULT_KEY_TYPE_NAME "ed25519"
+/* Prefer ECDSA P-384/P-521 or RSA over 256-bit curves */
+#if DROPBEAR_ECDSA && (DROPBEAR_ECC_384 || DROPBEAR_ECC_521)
+#define DEFAULT_KEY_TYPE_NAME "ecdsa"
 #elif DROPBEAR_RSA
-/* Different to the sigalgs list because negotiated hostkeys have fallbacks for compatibility,
- * whereas a generated authkey doesn't, so RSA needs to be higher than ECDSA */
 #define DEFAULT_KEY_TYPE_NAME "rsa"
+#elif DROPBEAR_ED25519
+#define DEFAULT_KEY_TYPE_NAME "ed25519"
 #elif DROPBEAR_ECDSA
 #define DEFAULT_KEY_TYPE_NAME "ecdsa"
 #elif DROPBEAR_DSS
@@ -192,6 +193,9 @@ int main(int argc, char ** argv) {
 			*next = argv[i];
 			next = NULL;
 			continue;
+		}
+		if (strcmp(argv[i], "--") == 0) {
+			break;
 		}
 
 		if (argv[i][0] == '-') {
@@ -367,7 +371,7 @@ static void printpubkey(sign_key * key, int keytype, const char * comment, int c
 
 		/* open() to use O_EXCL, then use a FILE* for fprintf().
 		 * dprintf() is only posix2008 onwards */
-		pubkey_fd = open(filename_pub, O_RDWR | O_CREAT | O_EXCL, S_IRUSR | S_IWUSR);
+		pubkey_fd = open(filename_pub, O_RDWR | O_CREAT | O_NOFOLLOW | O_EXCL,S_IRUSR | S_IWUSR);
 		if (pubkey_fd >= 0) {
 			/* Convert the fd to a FILE*. The underlying FD is closed
 			 * by later fclose() */

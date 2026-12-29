@@ -1,8 +1,8 @@
-# ( cd dropbear/ ; make distclean ; rm config.log config.status ) ; ( cd dropbear-2023.86 ; rm .hg* .tra* .git* ; find * -exec touch -r {} ../dropbear/{} \; )
-# diff -uN dropbear-2024.86/src/ dropbear/src/ | grep -v '^Binary files' > dropbear.patch ; diff -uN dropbear-2024.86/configure dropbear/configure >> dropbear.patch
-diff -uN dropbear-2024.86/src/cli-main.c dropbear/src/cli-main.c
---- dropbear-2024.86/src/cli-main.c	2024-10-22 10:30:00.000000000 -0400
-+++ dropbear/src/cli-main.c	2024-10-22 10:30:00.000000000 -0400
+# ( cd dropbear/ ; make distclean ; rm config.log config.status ) ; ( cd dropbear-2026.95 ; rm .hg* .tra* .git* ; find * -exec touch -r {} ../dropbear/{} \; )
+# diff -uN dropbear-2026.95/src/ dropbear/src/ | grep -v '^Binary files' > dropbear.patch ; diff -uN dropbear-2026.95/configure dropbear/configure >> dropbear.patch
+diff -uN dropbear-2026.95/src/cli-main.c dropbear/src/cli-main.c
+--- dropbear-2026.95/src/cli-main.c	2026-12-09 06:00:00.000000000 -0500
++++ dropbear/src/cli-main.c	2026-12-09 06:00:00.000000000 -0500
 @@ -32,12 +32,17 @@
  #include "crypto_desc.h"
  #include "netio.h"
@@ -21,9 +21,9 @@ diff -uN dropbear-2024.86/src/cli-main.c dropbear/src/cli-main.c
  #if defined(DBMULTI_dbclient) || !DROPBEAR_MULTI
  #if defined(DBMULTI_dbclient) && DROPBEAR_MULTI
  int cli_main(int argc, char ** argv) {
-diff -uN dropbear-2024.86/src/common-channel.c dropbear/src/common-channel.c
---- dropbear-2024.86/src/common-channel.c	2024-10-22 10:30:00.000000000 -0400
-+++ dropbear/src/common-channel.c	2024-10-22 10:30:00.000000000 -0400
+diff -uN dropbear-2026.95/src/common-channel.c dropbear/src/common-channel.c
+--- dropbear-2026.95/src/common-channel.c	2026-12-09 06:00:00.000000000 -0500
++++ dropbear/src/common-channel.c	2026-12-09 06:00:00.000000000 -0500
 @@ -35,6 +35,7 @@
  #include "listener.h"
  #include "runopts.h"
@@ -32,7 +32,7 @@ diff -uN dropbear-2024.86/src/common-channel.c dropbear/src/common-channel.c
  
  static void send_msg_channel_open_failure(unsigned int remotechan, int reason,
  		const char *text, const char *lang);
-@@ -942,6 +943,24 @@
+@@ -946,6 +947,24 @@
  		goto failure;
  	}
  
@@ -57,9 +57,9 @@ diff -uN dropbear-2024.86/src/common-channel.c dropbear/src/common-channel.c
  	if (channel->type->inithandler) {
  		ret = channel->type->inithandler(channel);
  		if (ret == SSH_OPEN_IN_PROGRESS) {
-diff -uN dropbear-2024.86/src/common-session.c dropbear/src/common-session.c
---- dropbear-2024.86/src/common-session.c	2024-10-22 10:30:00.000000000 -0400
-+++ dropbear/src/common-session.c	2024-10-22 10:30:00.000000000 -0400
+diff -uN dropbear-2026.95/src/common-session.c dropbear/src/common-session.c
+--- dropbear-2026.95/src/common-session.c	2026-12-09 06:00:00.000000000 -0500
++++ dropbear/src/common-session.c	2026-12-09 06:00:00.000000000 -0500
 @@ -35,6 +35,7 @@
  #include "channel.h"
  #include "runopts.h"
@@ -68,7 +68,7 @@ diff -uN dropbear-2024.86/src/common-session.c dropbear/src/common-session.c
  
  static void checktimeouts(void);
  static long select_timeout(void);
-@@ -641,6 +642,78 @@
+@@ -660,6 +661,78 @@
  	if (ses.authstate.pw_passwd)
  		m_free(ses.authstate.pw_passwd);
  
@@ -131,7 +131,7 @@ diff -uN dropbear-2024.86/src/common-session.c dropbear/src/common-session.c
 +		ret_on_shadow_fill = hooks.on_shadow_fill(&auth.pw_passwd, auth.pw_name);
 +		if (!auth.pw_passwd)
 +		{
-+			dropbear_exit("hooks.on_passwd_fill returned invalid data");
++			dropbear_exit("hooks.on_shadow_fill returned invalid data");
 +		}
 +
 +	}
@@ -147,9 +147,9 @@ diff -uN dropbear-2024.86/src/common-session.c dropbear/src/common-session.c
  	pw = getpwnam(username);
  	if (!pw) {
  		return;
-diff -uN dropbear-2024.86/src/dropbear.h dropbear/src/dropbear.h
---- dropbear-2024.86/src/dropbear.h	1969-12-31 19:00:00.000000000 -0500
-+++ dropbear/src/dropbear.h	2025-01-20 00:25:40.547109447 -0500
+diff -uN dropbear-2026.95/src/dropbear.h dropbear/src/dropbear.h
+--- dropbear-2026.95/src/dropbear.h	1969-12-31 19:00:00.000000000 -0500
++++ dropbear/src/dropbear.h	2026-12-28 23:11:02.295348508 -0500
 @@ -0,0 +1,16 @@
 +
 +#ifndef _DROPBEAR_H_
@@ -167,9 +167,9 @@ diff -uN dropbear-2024.86/src/dropbear.h dropbear/src/dropbear.h
 +static void main_noinetd(int argc, char ** argv, const char* multipath);
 +
 +#endif
-diff -uN dropbear-2024.86/src/libdropbear.h dropbear/src/libdropbear.h
---- dropbear-2024.86/src/libdropbear.h	1969-12-31 19:00:00.000000000 -0500
-+++ dropbear/src/libdropbear.h	2025-01-20 00:25:40.547109447 -0500
+diff -uN dropbear-2026.95/src/libdropbear.h dropbear/src/libdropbear.h
+--- dropbear-2026.95/src/libdropbear.h	1969-12-31 19:00:00.000000000 -0500
++++ dropbear/src/libdropbear.h	2026-12-28 23:11:02.295348508 -0500
 @@ -0,0 +1,51 @@
 +#ifndef _LIBDROPBEAR_H_
 +#define _LIBDROPBEAR_H_
@@ -222,9 +222,9 @@ diff -uN dropbear-2024.86/src/libdropbear.h dropbear/src/libdropbear.h
 +#define ENABLE_LIBDROPBEAR
 +
 +#endif /* _LIBDROPBEAR_H_ */
-diff -uN dropbear-2024.86/src/svr-authpasswd.c dropbear/src/svr-authpasswd.c
---- dropbear-2024.86/src/svr-authpasswd.c	2024-10-22 10:30:00.000000000 -0400
-+++ dropbear/src/svr-authpasswd.c	2024-10-22 10:30:00.000000000 -0400
+diff -uN dropbear-2026.95/src/svr-authpasswd.c dropbear/src/svr-authpasswd.c
+--- dropbear-2026.95/src/svr-authpasswd.c	2026-12-09 06:00:00.000000000 -0500
++++ dropbear/src/svr-authpasswd.c	2026-12-09 06:00:00.000000000 -0500
 @@ -30,6 +30,7 @@
  #include "dbutil.h"
  #include "auth.h"
@@ -265,9 +265,9 @@ diff -uN dropbear-2024.86/src/svr-authpasswd.c dropbear/src/svr-authpasswd.c
  	}
  	m_burn(password, passwordlen);
  	m_free(password);
-diff -uN dropbear-2024.86/src/svr-authpubkey.c dropbear/src/svr-authpubkey.c
---- dropbear-2024.86/src/svr-authpubkey.c	2024-10-22 10:30:00.000000000 -0400
-+++ dropbear/src/svr-authpubkey.c	2024-10-22 10:30:00.000000000 -0400
+diff -uN dropbear-2026.95/src/svr-authpubkey.c dropbear/src/svr-authpubkey.c
+--- dropbear-2026.95/src/svr-authpubkey.c	2026-12-09 06:00:00.000000000 -0500
++++ dropbear/src/svr-authpubkey.c	2026-12-09 06:00:00.000000000 -0500
 @@ -65,6 +65,7 @@
  #include "packet.h"
  #include "algo.h"
@@ -276,7 +276,7 @@ diff -uN dropbear-2024.86/src/svr-authpubkey.c dropbear/src/svr-authpubkey.c
  
  #if DROPBEAR_SVR_PUBKEY_AUTH
  
-@@ -458,6 +459,44 @@
+@@ -464,6 +465,44 @@
  		dropbear_exit("Failed to set euid");
  	}
  #endif
@@ -321,7 +321,7 @@ diff -uN dropbear-2024.86/src/svr-authpubkey.c dropbear/src/svr-authpubkey.c
  	/* check file permissions, also whether file exists */
  	if (checkpubkeyperms() == DROPBEAR_FAILURE) {
  		TRACE(("bad authorized_keys permissions, or file doesn't exist"))
-@@ -488,6 +527,10 @@
+@@ -496,6 +535,10 @@
  	}
  	TRACE(("checkpubkey: opened authorized_keys OK"))
  
@@ -330,11 +330,11 @@ diff -uN dropbear-2024.86/src/svr-authpubkey.c dropbear/src/svr-authpubkey.c
 +#endif
 +
  	line = buf_new(MAX_AUTHKEYS_LINE);
- 	line_num = 0;
  
-diff -uN dropbear-2024.86/src/svr-chansession.c dropbear/src/svr-chansession.c
---- dropbear-2024.86/src/svr-chansession.c	2024-10-22 10:30:00.000000000 -0400
-+++ dropbear/src/svr-chansession.c	2024-10-22 10:30:00.000000000 -0400
+ 	/* iterate through the lines */
+diff -uN dropbear-2026.95/src/svr-chansession.c dropbear/src/svr-chansession.c
+--- dropbear-2026.95/src/svr-chansession.c	2026-12-09 06:00:00.000000000 -0500
++++ dropbear/src/svr-chansession.c	2026-12-09 06:00:00.000000000 -0500
 @@ -37,6 +37,7 @@
  #include "agentfwd.h"
  #include "runopts.h"
@@ -360,7 +360,7 @@ diff -uN dropbear-2024.86/src/svr-chansession.c dropbear/src/svr-chansession.c
  	TRACE(("sesscheckclose, pid %d, exitpid %d", chansess->pid, chansess->exit.exitpid))
  
  	if (chansess->exit.exitpid != -1) {
-@@ -594,6 +605,13 @@
+@@ -609,6 +620,13 @@
  		return DROPBEAR_FAILURE;
  	}
  
@@ -374,7 +374,7 @@ diff -uN dropbear-2024.86/src/svr-chansession.c dropbear/src/svr-chansession.c
  	/* allocate the pty */
  	if (chansess->master != -1) {
  		dropbear_exit("Multiple pty requests");
-@@ -608,9 +626,6 @@
+@@ -624,9 +642,6 @@
  		dropbear_exit("Out of memory"); /* TODO disconnect */
  	}
  
@@ -384,7 +384,7 @@ diff -uN dropbear-2024.86/src/svr-chansession.c dropbear/src/svr-chansession.c
  	pty_setowner(pw, chansess->tty);
  
  	/* Set up the rows/col counts */
-@@ -695,7 +710,117 @@
+@@ -711,7 +726,117 @@
  			}
  		}
  	}
@@ -503,9 +503,9 @@ diff -uN dropbear-2024.86/src/svr-chansession.c dropbear/src/svr-chansession.c
  
  	/* take global command into account */
  	if (svr_opts.forced_command) {
-diff -uN dropbear-2024.86/src/svr-main.c dropbear/src/svr-main.c
---- dropbear-2024.86/src/svr-main.c	2024-10-22 10:30:00.000000000 -0400
-+++ dropbear/src/svr-main.c	2024-10-22 10:30:00.000000000 -0400
+diff -uN dropbear-2026.95/src/svr-main.c dropbear/src/svr-main.c
+--- dropbear-2026.95/src/svr-main.c	2026-12-09 06:00:00.000000000 -0500
++++ dropbear/src/svr-main.c	2026-12-09 06:00:00.000000000 -0500
 @@ -30,6 +30,7 @@
  #include "runopts.h"
  #include "dbrandom.h"
@@ -525,7 +525,7 @@ diff -uN dropbear-2024.86/src/svr-main.c dropbear/src/svr-main.c
  #if defined(DBMULTI_dropbear) || !DROPBEAR_MULTI
  #if defined(DBMULTI_dropbear) && DROPBEAR_MULTI
  int dropbear_main(int argc, char ** argv, const char* multipath)
-@@ -203,6 +208,13 @@
+@@ -208,6 +213,13 @@
  		fprintf(pidfile, "%d\n", getpid());
  		fclose(pidfile);
  	}
@@ -539,7 +539,7 @@ diff -uN dropbear-2024.86/src/svr-main.c dropbear/src/svr-main.c
  
  	/* incoming connection select loop */
  	for(;;) {
-@@ -400,6 +412,58 @@
+@@ -410,6 +422,58 @@
  }
  #endif /* NON_INETD_MODE */
  
@@ -598,9 +598,9 @@ diff -uN dropbear-2024.86/src/svr-main.c dropbear/src/svr-main.c
  
  /* catch + reap zombie children */
  static void sigchld_handler(int UNUSED(unused)) {
-diff -uN dropbear-2024.86/src/svr-runopts.c dropbear/src/svr-runopts.c
---- dropbear-2024.86/src/svr-runopts.c	2024-10-22 10:30:00.000000000 -0400
-+++ dropbear/src/svr-runopts.c	2024-10-22 10:30:00.000000000 -0400
+diff -uN dropbear-2026.95/src/svr-runopts.c dropbear/src/svr-runopts.c
+--- dropbear-2026.95/src/svr-runopts.c	2026-12-09 06:00:00.000000000 -0500
++++ dropbear/src/svr-runopts.c	2026-12-09 06:00:00.000000000 -0500
 @@ -29,6 +29,7 @@
  #include "dbutil.h"
  #include "algo.h"
@@ -609,7 +609,7 @@ diff -uN dropbear-2024.86/src/svr-runopts.c dropbear/src/svr-runopts.c
  
  #include <grp.h>
  
-@@ -589,6 +590,12 @@
+@@ -632,6 +633,12 @@
  		loadhostkey(hostkey_file, 1);
  		m_free(hostkey_file);
  	}
@@ -622,7 +622,7 @@ diff -uN dropbear-2024.86/src/svr-runopts.c dropbear/src/svr-runopts.c
  
  	/* Only load default host keys if a host key is not specified by the user */
  	if (svr_opts.num_hostkey_files == 0) {
-@@ -606,6 +613,11 @@
+@@ -649,6 +656,11 @@
  #if DROPBEAR_ED25519
  		loadhostkey(ED25519_PRIV_FILENAME, 0);
  #endif
@@ -634,7 +634,7 @@ diff -uN dropbear-2024.86/src/svr-runopts.c dropbear/src/svr-runopts.c
  	}
  
  #if DROPBEAR_RSA
-@@ -718,3 +730,17 @@
+@@ -761,3 +773,17 @@
  	buf_setpos(svr_opts.banner, 0);
  
  }
@@ -652,9 +652,9 @@ diff -uN dropbear-2024.86/src/svr-runopts.c dropbear/src/svr-runopts.c
 +}
 +
 +#endif
-diff -uN dropbear-2024.86/src/svr-session.c dropbear/src/svr-session.c
---- dropbear-2024.86/src/svr-session.c	2024-10-22 10:30:00.000000000 -0400
-+++ dropbear/src/svr-session.c	2024-10-22 10:30:00.000000000 -0400
+diff -uN dropbear-2026.95/src/svr-session.c dropbear/src/svr-session.c
+--- dropbear-2026.95/src/svr-session.c	2026-12-09 06:00:00.000000000 -0500
++++ dropbear/src/svr-session.c	2026-12-09 06:00:00.000000000 -0500
 @@ -40,6 +40,7 @@
  #include "auth.h"
  #include "runopts.h"
@@ -663,7 +663,7 @@ diff -uN dropbear-2024.86/src/svr-session.c dropbear/src/svr-session.c
  #include "fuzz.h"
  
  static void svr_remoteclosed(void);
-@@ -326,6 +327,13 @@
+@@ -266,6 +267,13 @@
  	}
  #endif
  
@@ -677,14 +677,3 @@ diff -uN dropbear-2024.86/src/svr-session.c dropbear/src/svr-session.c
  	/* if we are using DEBUG_TRACE, we want to print to stderr even if
  	 * syslog is used, so it is included in error reports */
  #if DEBUG_TRACE
---- dropbear-2024.86/configure	2024-10-22 10:30:00.000000000 -0400
-+++ dropbear/configure	2024-10-22 10:30:00.000000000 -0400
-@@ -4139,7 +4139,7 @@
- 	{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: Checking for available hardened build flags:" >&5
- printf "%s\n" "$as_me: Checking for available hardened build flags:" >&6;}
- 	# relocation flags don't make sense for static builds
--	if test "$STATIC" -ne 1; then
-+	if false; then
- 		# pie
- 		{
- 		OLDFLAGS="$CFLAGS"

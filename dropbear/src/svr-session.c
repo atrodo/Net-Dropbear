@@ -35,7 +35,7 @@
 #include "channel.h"
 #include "chansession.h"
 #include "atomicio.h"
-#include "tcpfwd.h"
+#include "forward.h"
 #include "service.h"
 #include "auth.h"
 #include "runopts.h"
@@ -55,7 +55,7 @@ static const packettype svr_packettypes[] = {
 	{SSH_MSG_KEXINIT, recv_msg_kexinit},
 	{SSH_MSG_KEXDH_INIT, recv_msg_kexdh_init}, /* server */
 	{SSH_MSG_NEWKEYS, recv_msg_newkeys},
-	{SSH_MSG_GLOBAL_REQUEST, recv_msg_global_request_remotetcp},
+	{SSH_MSG_GLOBAL_REQUEST, svr_recv_msg_global_request},
 	{SSH_MSG_CHANNEL_REQUEST, recv_msg_channel_request},
 	{SSH_MSG_CHANNEL_OPEN, recv_msg_channel_open},
 	{SSH_MSG_CHANNEL_EOF, recv_msg_channel_eof},
@@ -84,25 +84,13 @@ static const struct ChanType *svr_chantypes[] = {
 
 static void
 svr_session_cleanup(void) {
-	/* free potential public key options */
-	svr_pubkey_options_cleanup();
+	svr_pubkey_options_cleanup(ses.authstate.pubkey_options);
+	ses.authstate.pubkey_options = NULL;
 
 	m_free(svr_ses.addrstring);
 	m_free(svr_ses.remotehost);
 	m_free(svr_ses.childpids);
 	svr_ses.childpidsize = 0;
-
-#if DROPBEAR_PLUGIN
-        if (svr_ses.plugin_handle != NULL) {
-            if (svr_ses.plugin_instance) {
-                svr_ses.plugin_instance->delete_plugin(svr_ses.plugin_instance);
-                svr_ses.plugin_instance = NULL;
-            }
-
-            dlclose(svr_ses.plugin_handle);
-            svr_ses.plugin_handle = NULL;
-        }
-#endif
 }
 
 void svr_session(int sock, int childpipe) {
@@ -119,56 +107,17 @@ void svr_session(int sock, int childpipe) {
 
 	/* for logging the remote address */
 	get_socket_address(ses.sock_in, NULL, NULL, &host, &port, 0);
-	len = strlen(host) + strlen(port) + 2;
+	/* "[" "]" ":" and null terminator */
+	len = strlen(host) + strlen(port) + 4;
 	svr_ses.addrstring = m_malloc(len);
-	snprintf(svr_ses.addrstring, len, "%s:%s", host, port);
+	/* bracket is needed if it's IPv6 address */
+	if (strchr(host, ':') != NULL) {
+		snprintf(svr_ses.addrstring, len, "[%s]:%s", host, port);
+	} else {
+		snprintf(svr_ses.addrstring, len, "%s:%s", host, port);
+	}
 	m_free(host);
 	m_free(port);
-
-#if DROPBEAR_PLUGIN
-        /* Initializes the PLUGIN Plugin */
-        svr_ses.plugin_handle = NULL;
-        svr_ses.plugin_instance = NULL;
-        if (svr_opts.pubkey_plugin) {
-#if DEBUG_TRACE
-            const int verbose = debug_trace;
-#else
-            const int verbose = 0;
-#endif
-            PubkeyExtPlugin_newFn  pluginConstructor;
-
-            /* RTLD_NOW: fails if not all the symbols are resolved now. Better fail now than at run-time */
-            svr_ses.plugin_handle = dlopen(svr_opts.pubkey_plugin, RTLD_NOW);
-            if (svr_ses.plugin_handle == NULL) {
-                dropbear_exit("failed to load external pubkey plugin '%s': %s", svr_opts.pubkey_plugin, dlerror());
-            }
-            pluginConstructor = (PubkeyExtPlugin_newFn)dlsym(svr_ses.plugin_handle, DROPBEAR_PUBKEY_PLUGIN_FNNAME_NEW);
-            if (!pluginConstructor) {
-                dropbear_exit("plugin constructor method not found in external pubkey plugin");
-            }
-
-            /* Create an instance of the plugin */
-            svr_ses.plugin_instance = pluginConstructor(verbose, svr_opts.pubkey_plugin_options, svr_ses.addrstring);
-            if (svr_ses.plugin_instance == NULL) {
-                dropbear_exit("external plugin initialization failed");
-            }
-            /* Check if the plugin is compatible */
-            if ( (svr_ses.plugin_instance->api_version[0] != DROPBEAR_PLUGIN_VERSION_MAJOR) ||
-                 (svr_ses.plugin_instance->api_version[1] < DROPBEAR_PLUGIN_VERSION_MINOR) ) {
-                dropbear_exit("plugin version check failed: "
-                              "Dropbear=%d.%d, plugin=%d.%d",
-                        DROPBEAR_PLUGIN_VERSION_MAJOR, DROPBEAR_PLUGIN_VERSION_MINOR,
-                        svr_ses.plugin_instance->api_version[0], svr_ses.plugin_instance->api_version[1]);
-            }
-            if (svr_ses.plugin_instance->api_version[1] > DROPBEAR_PLUGIN_VERSION_MINOR) {
-                dropbear_log(LOG_WARNING, "plugin API newer than dropbear API: "
-                              "Dropbear=%d.%d, plugin=%d.%d",
-                        DROPBEAR_PLUGIN_VERSION_MAJOR, DROPBEAR_PLUGIN_VERSION_MINOR,
-                        svr_ses.plugin_instance->api_version[0], svr_ses.plugin_instance->api_version[1]);
-            }
-            dropbear_log(LOG_INFO, "successfully loaded and initialized pubkey plugin '%s'", svr_opts.pubkey_plugin);
-        }
-#endif
 
 	svr_authinitialise();
 	chaninitialise(svr_chantypes);
@@ -218,15 +167,6 @@ void svr_dropbear_exit(int exitcode, const char* format, va_list param) {
 	char fromaddr[60];
 	int i;
 	int add_delay = 0;
-
-#if DROPBEAR_PLUGIN
-	if ((ses.plugin_session != NULL)) {
-		svr_ses.plugin_instance->delete_session(ses.plugin_session);
-	}
-	ses.plugin_session = NULL;
-	svr_opts.pubkey_plugin_options = NULL;
-	m_free(svr_opts.pubkey_plugin);
-#endif
 
 	/* Render the formatted exit message */
 	vsnprintf(exitmsg, sizeof(exitmsg), format, param);

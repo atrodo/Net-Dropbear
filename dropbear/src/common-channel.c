@@ -100,7 +100,7 @@ void chancleanup() {
 }
 
 /* Create a new channel entry, send a reply confirm or failure */
-/* If remotechan, transwindow and transmaxpacket are not know (for a new
+/* If remotechan, transwindow and transmaxpacket are not known (for a new
  * outgoing connection, with them to be filled on confirmation), they should
  * all be set to 0 */
 static struct Channel* newchannel(unsigned int remotechan, 
@@ -560,22 +560,22 @@ void setchannelfds(fd_set *readfds, fd_set *writefds, int allow_reads) {
 		   && ((ses.dataallowed && allow_reads) || channel->read_mangler)) {
 
 			if (channel->readfd >= 0) {
-				FD_SET(channel->readfd, readfds);
+				dropbear_fd_set(channel->readfd, readfds);
 			}
 			
 			if (ERRFD_IS_READ(channel) && channel->errfd >= 0) {
-					FD_SET(channel->errfd, readfds);
+					dropbear_fd_set(channel->errfd, readfds);
 			}
 		}
 
 		/* Stuff from the wire */
 		if (channel->writefd >= 0 && cbuf_getused(channel->writebuf) > 0) {
-				FD_SET(channel->writefd, writefds);
+				dropbear_fd_set(channel->writefd, writefds);
 		}
 
 		if (ERRFD_IS_WRITE(channel) && channel->errfd >= 0 
 				&& cbuf_getused(channel->extrabuf) > 0) {
-				FD_SET(channel->errfd, writefds);
+				dropbear_fd_set(channel->errfd, writefds);
 		}
 
 	} /* foreach channel */
@@ -858,17 +858,21 @@ void common_recv_msg_channel_data(struct Channel *channel, int fd,
 void recv_msg_channel_window_adjust() {
 
 	struct Channel * channel;
-	unsigned int incr;
+	unsigned int incr, newwin;
 	
 	channel = getchannel();
 	
 	incr = buf_getint(ses.payload);
-	TRACE(("received window increment %d", incr))
-	incr = MIN(incr, TRANS_MAX_WIN_INCR);
+	TRACE(("received window increment %u", incr))
 	
-	channel->transwindow += incr;
-	channel->transwindow = MIN(channel->transwindow, TRANS_MAX_WINDOW);
-
+	newwin = channel->transwindow + incr;
+	if (newwin < channel->transwindow) {
+		/* Integer overflow, clamp it at maximum.
+		 * Behaviour may be unexpected, senders MUST NOT overflow per rfc4254. */
+		TRACE(("overflow window, prev %u", channel->transwindow));
+		newwin = 0xffffffff;
+	}
+	channel->transwindow = newwin;
 }
 
 /* Increment the incoming data window for a channel, and let the remote
@@ -906,9 +910,9 @@ void recv_msg_channel_open() {
 
 	remotechan = buf_getint(ses.payload);
 	transwindow = buf_getint(ses.payload);
-	transwindow = MIN(transwindow, TRANS_MAX_WINDOW);
 	transmaxpacket = buf_getint(ses.payload);
 	transmaxpacket = MIN(transmaxpacket, TRANS_MAX_PAYLOAD_LEN);
+	transmaxpacket = MAX(transmaxpacket, 1);
 
 	/* figure what type of packet it is */
 	if (typelen > MAX_NAME_LEN) {
@@ -1149,6 +1153,8 @@ void recv_msg_channel_open_confirmation() {
 	channel->remotechan =  buf_getint(ses.payload);
 	channel->transwindow = buf_getint(ses.payload);
 	channel->transmaxpacket = buf_getint(ses.payload);
+	channel->transmaxpacket = MIN(channel->transmaxpacket, TRANS_MAX_PAYLOAD_LEN);
+	channel->transmaxpacket = MAX(channel->transmaxpacket, 1);
 	
 	TRACE(("new chan remote %d local %d", 
 				channel->remotechan, channel->index))
