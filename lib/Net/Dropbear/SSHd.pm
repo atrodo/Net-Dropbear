@@ -400,8 +400,9 @@ B<HOOK_FAILURE> - The username is rejected
 The on_passwd_fill hook is called when Dropbear is filling in information
 for a user from the passwd file.  The L<AuthState|Net::Dropbear::XS::AuthState>
 paramater is an object that can be manipulated to fill in information for
-Dropbear. See L<Net::Dropbear::XS::AuthState>. If any AuthState data is left
-invalid, Dropbear will exit.
+Dropbear. The object is only valid during the hook. See
+L<Net::Dropbear::XS::AuthState>. If any AuthState data is left invalid,
+Dropbear will exit.
 
 B<HOOK_COMPLETE> - The L<AuthState|Net::Dropbear::XS::AuthState> object should be used as the passwd information.
 
@@ -458,7 +459,8 @@ B<HOOK_FAILURE> - The channel is denied with C<SSH_OPEN_ADMINISTRATIVELY_PROHIBI
 The on_chansess_command hook is called when a new command is being requested
 by the client.  The first paramater, L<chaness|Net::Dropbear::XS::SessionAccept>,
 is an object that should be used to let Dropbear know how to interact with
-the channel.  See L<Net::Dropbear::XS::SessionAccept> for more details.
+the channel. The object is only valid during the hook. See
+L<Net::Dropbear::XS::SessionAccept> for more details.
 
 B<HOOK_COMPLETE> - No attempts will be made to start the command specified
 

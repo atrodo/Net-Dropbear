@@ -1,12 +1,32 @@
-enum signkey_type                               T_ENUM
-pid_t                                           T_IV
-uid_t                                           T_IV
-gid_t                                           T_IV
+enum signkey_type				T_ENUM
+pid_t						T_IV
+uid_t						T_IV
+gid_t						T_IV
 
-struct dropbear_chansess_accept *		T_PTROBJ
-Net::Dropbear::XS::SessionAccept		T_PTROBJ
-Net__Dropbear__XS__SessionAccept                T_PTROBJ
+struct dropbear_chansess_accept *		T_STK_PTROBJ
+Net::Dropbear::XS::SessionAccept		T_STK_PTROBJ
+Net__Dropbear__XS__SessionAccept		T_STK_PTROBJ
 
-struct AuthState *              		T_PTROBJ
-Net::Dropbear::XS::AuthState    		T_PTROBJ
-Net__Dropbear__XS__AuthState                    T_PTROBJ
+struct AuthState *				T_STK_PTROBJ
+Net::Dropbear::XS::AuthState			T_STK_PTROBJ
+Net__Dropbear__XS__AuthState			T_STK_PTROBJ
+
+INPUT
+T_STK_PTROBJ
+	if (SvROK($arg) && sv_derived_from($arg, \"${ntype}\"))
+	{
+	  IV tmp = SvIV((SV*)SvRV($arg));
+	  if (tmp == 0)
+	  {
+	    Perl_croak_nocontext(\"${ntype} object used after its hook returned\");
+	  }
+	  $var = INT2PTR($type,tmp);
+	}
+	else
+	{
+	  Perl_croak_nocontext(\"%s is not of type %s\", \"$var\", \"${ntype}\");
+	}
+
+OUTPUT
+T_STK_PTROBJ
+	sv_setref_pv($arg, \"${ntype}\", (void*)$var);

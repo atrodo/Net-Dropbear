@@ -167,6 +167,9 @@ int hooks_on_passwd_fill(struct AuthState *auth, const char *username)
     av_push(args, sv_2mortal(newSVpv(username, 0)));
     int RETVAL = hooks_on("on_passwd_fill", args);
 
+    /* auth_obj is on the stack, so don't let it survive */
+    sv_setiv(SvRV(auth_obj), 0);
+
     FREETMPS;
     LEAVE;
 
@@ -281,6 +284,9 @@ int hooks_on_chansess_command(struct dropbear_chansess_accept *chansess)
     session_accept = sv_setref_pv(session_accept, "Net::Dropbear::XS::SessionAccept", chansess);
     av_push(args, sv_2mortal(session_accept));
     int RETVAL = hooks_on("on_chansess_command", args);
+
+    /* auth_obj is on the stack, so don't let it survive */
+    sv_setiv(SvRV(session_accept), 0);
 
     FREETMPS;
     LEAVE;
