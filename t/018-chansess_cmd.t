@@ -64,6 +64,10 @@ $sshd = Net::Dropbear::SSHd->new(
       {
         return 0;
       }
+      if ($csa->cmd eq 'true')
+      {
+        return 1;
+      }
       return -1;
     },
   },
@@ -100,6 +104,21 @@ needed_output(
       $ok_str => 'Got into the channel command hook',
       'cmd: false' => 'Can override the command',
       '!sh: 1: ~false: not found' => 'The bad command never runs',
+    }
+  );
+
+  kill( $ssh{pid} );
+}
+
+{
+  my %ssh = ssh( password => $passwd, cmd => '~true');
+  my $pty = $ssh{pty};
+
+  needed_output(
+    undef, {
+      $ok_str => 'Got into the channel command hook',
+      'cmd: true' => 'Can override the command',
+      '!sh: 1: ~true: not found' => 'The bad command never runs',
     }
   );
 
