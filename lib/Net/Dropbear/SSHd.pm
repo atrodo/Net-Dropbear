@@ -371,7 +371,12 @@ hadn't been called. See the C<hooks> attribute.
 
 =item on_log(priority, message)
 
-The on_log hook is called when Dropbear logs anything.
+The on_log hook is called when Dropbear logs anything. The hook is
+non-recursive; anything that causes recursion will cause subsequent hook calls
+to be ignored and the default Dropbear behavior will be used. No exceptions
+are expected to be generated inside an on_log hook. Any error that does get
+raised will not be propagated, but will be logged by Dropbear's default
+behavior.
 
 B<HOOK_COMPLETE> - No more logging will take place
 

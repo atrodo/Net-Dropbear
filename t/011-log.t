@@ -18,6 +18,7 @@ our $sshd;
 our $planned;
 
 my $start_str = 'Dropbear started';
+my $die_str;
 
 $sshd = Net::Dropbear::SSHd->new(
   addrs          => $port,
@@ -31,8 +32,11 @@ $sshd = Net::Dropbear::SSHd->new(
     },
     on_log => sub
     {
-      shift;
-      $sshd->comm->printflush(shift . "\n");
+      my ( $priority, $msg ) = @_;
+      die "on_log died\n"
+        if $die_str && $msg =~ m/\Q$die_str\E/;
+
+      $sshd->comm->printflush($msg . "\n");
       return 1;
     },
   },
@@ -61,5 +65,33 @@ needed_output(
 
 $sshd->stop;
 $sshd->wait;
+
+{
+  $die_str = 'Child connection';
+
+  $sshd->run;
+
+  needed_output(
+    undef,
+    {
+      $start_str => 'Restarted with an on_log that dies',
+    }
+  );
+
+  my %ssh = ssh();
+
+  needed_output(
+    undef,
+    {
+      'Login attempt for nonexistent user' => 'on_log is still called after it died',
+      '!Child connection'                  => 'The message on_log died on was not printed',
+      '!Error calling on_log'              => 'The on_log error is not fed back into on_log',
+    }
+  );
+
+  kill( $ssh{pid} );
+  $sshd->stop;
+  $sshd->wait;
+}
 
 done_testing($planned);

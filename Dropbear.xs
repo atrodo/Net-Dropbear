@@ -104,15 +104,28 @@ int hooks_on(const char *hook, AV* args)
 
 int hooks_on_log(int priority, const char *message)
 {
+    /* on_log should not be recursive; if the error causes an exception,
+       then we could cause a SEGV from the recursion. hooks_on is ran with
+       G_EVAL, so we should never not return and reset in_on_log to 0 */
+    static int in_on_log = 0;
+    if (in_on_log)
+    {
+      return LIBDROPBEAR_HOOK_CONTINUE;
+    }
+
     dTHX;
     ENTER;
     SAVETMPS;
+
+    in_on_log = 1;
 
     AV* args = newAV();
 
     av_push(args, sv_2mortal(newSViv(priority)));
     av_push(args, sv_2mortal(newSVpv(message, 0)));
     int RETVAL = hooks_on("on_log", args);
+
+    in_on_log = 0;
 
     FREETMPS;
     LEAVE;
